@@ -1,0 +1,8 @@
+{
+  "name": "nerimity-client-rs",
+  "id": "com.example.nerimityclientrs",
+  "version": "1.0.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App"
+}
