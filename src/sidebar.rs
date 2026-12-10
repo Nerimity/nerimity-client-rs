@@ -18,8 +18,18 @@ pub fn Sidebar() -> impl IntoElement {
         },
         |server| server.id.clone(),
         |server, _index| {
+            let hovered = signal(false);
+
             view()
-                .child(avatar().avatar(server.get().avatar).size_10())
+                .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+                .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+                .child(
+                    avatar()
+                        .avatar(server.get().avatar)
+                        .cdn_size(50)
+                        .hovered(hovered)
+                        .size_10(),
+                )
                 .tooltip(
                     tooltip()
                         .placement(Placement::Right)
@@ -27,7 +37,9 @@ pub fn Sidebar() -> impl IntoElement {
                         .bg(rgb(0x111827))
                         .px_2()
                         .py_1()
-                        .child(text(server.get().name).text_color(white())),
+                        .child(
+                            text(server.get().avatar.unwrap_or("".to_string())).text_color(white()),
+                        ),
                 )
         },
     ))
