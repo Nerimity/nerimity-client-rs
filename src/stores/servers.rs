@@ -27,17 +27,22 @@ impl From<RawServer> for Server {
 #[derive(Clone, Copy)]
 pub struct ServersStore {
     by_id: Signal<HashMap<String, Server>>,
+    selected_id: Signal<Option<String>>,
 }
 
 impl ServersStore {
     pub fn new() -> Self {
         Self {
             by_id: signal(HashMap::new()),
+            selected_id: signal(None),
         }
     }
 
     pub fn by_id(&self) -> Signal<HashMap<String, Server>> {
         self.by_id
+    }
+    pub fn selected_id(&self) -> Signal<Option<String>> {
+        self.selected_id
     }
 
     pub fn insert(&self, server: Server) {

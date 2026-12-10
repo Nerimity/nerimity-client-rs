@@ -1,6 +1,7 @@
 pub mod avatar;
 pub mod colors;
 pub mod config;
+pub mod server_channel_drawer;
 pub mod sidebar;
 pub mod socket;
 pub mod stores;
@@ -31,6 +32,7 @@ pub fn App() -> impl IntoElement {
             .bg(colors::BACKGROUND)
             .flex_row()
             .child(sidebar::sidebar())
+            .child(server_channel_drawer::server_channel_drawer())
     };
     app_window().id("main").content(content)
 }

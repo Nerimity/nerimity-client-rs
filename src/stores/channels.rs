@@ -1,0 +1,58 @@
+use std::collections::HashMap;
+
+use crate::socket::RawChannel;
+use nsh_core::element::{Signal, signal};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Channel {
+    pub id: String,
+    pub name: Option<String>,
+    pub server_id: Option<String>,
+}
+
+impl From<RawChannel> for Channel {
+    fn from(raw: RawChannel) -> Self {
+        Self {
+            id: raw.id,
+            name: raw.name,
+            server_id: raw.server_id,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct ChannelsStore {
+    by_id: Signal<HashMap<String, Channel>>,
+    selected_id: Signal<Option<String>>,
+}
+
+impl ChannelsStore {
+    pub fn new() -> Self {
+        Self {
+            by_id: signal(HashMap::new()),
+            selected_id: signal(None),
+        }
+    }
+
+    pub fn by_id(&self) -> Signal<HashMap<String, Channel>> {
+        self.by_id
+    }
+    pub fn selected_id(&self) -> Signal<Option<String>> {
+        self.selected_id
+    }
+
+    pub fn insert(&self, channel: Channel) {
+        self.by_id.update(|channels| {
+            channels.insert(channel.id.clone(), channel);
+        });
+    }
+
+    pub fn channels_by_server_id(&self, server_id: &str) -> Vec<Channel> {
+        self.by_id.with(|map| {
+            map.values()
+                .filter(|c| c.server_id.as_deref() == Some(server_id))
+                .cloned()
+                .collect()
+        })
+    }
+}

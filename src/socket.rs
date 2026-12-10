@@ -8,7 +8,7 @@ use tokio::{
     sync::{Mutex, mpsc},
 };
 
-use crate::stores::{servers::Server, store::Store};
+use crate::stores::{channels::Channel, servers::Server, store::Store};
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
 
@@ -63,8 +63,17 @@ pub struct RawServer {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RawChannel {
+    pub id: String,
+    pub name: Option<String>,
+    pub server_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AuthPayload {
     pub servers: Vec<RawServer>,
+    pub channels: Vec<RawChannel>,
 }
 
 impl Socket {
@@ -77,16 +86,19 @@ impl Socket {
 
     pub fn connect(&mut self, token: String, store: Store) {
         self.token = Some(token.clone());
-        let (cmd_tx, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
-        self.cmd_tx = Some(cmd_tx);
+        let (_, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
 
-        let (servers_tx, mut servers_rx) = mpsc::channel::<Vec<Server>>(16);
+        let (auth_tx, mut auth_rx) = mpsc::channel::<AuthPayload>(16);
         let servers_store = store.servers;
+        let channels_store = store.channels;
 
         nsh_core::prelude::spawn(async move {
-            while let Some(servers) = servers_rx.recv().await {
-                for server in servers {
+            while let Some(payload) = auth_rx.recv().await {
+                for server in payload.servers.into_iter().map(Server::from) {
                     servers_store.insert(server);
+                }
+                for channel in payload.channels.into_iter().map(Channel::from) {
+                    channels_store.insert(channel);
                 }
             }
         });
@@ -95,9 +107,8 @@ impl Socket {
             if event == "user:authenticated" {
                 match serde_json::from_str::<AuthPayload>(&payload) {
                     Ok(payload) => {
-                        let servers = payload.servers.into_iter().map(Server::from).collect();
-                        if let Err(error) = servers_tx.try_send(servers) {
-                            eprintln!("Could not queue servers: {error}");
+                        if let Err(error) = auth_tx.try_send(payload) {
+                            eprintln!("Could not queue authenticated payload: {error}");
                         }
                     }
                     Err(error) => eprintln!("Could not parse authenticated payload: {error}"),
