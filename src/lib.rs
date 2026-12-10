@@ -1,13 +1,16 @@
+pub mod avatar;
 pub mod colors;
 pub mod config;
 pub mod sidebar;
 pub mod socket;
+pub mod stores;
 
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
 use crate::config::TOKEN;
 use crate::socket::Socket;
+use crate::stores::store::Store;
 
 #[native_module("nerimity-client-rs/native")]
 fn native(registry: &mut Registry) {
@@ -16,8 +19,10 @@ fn native(registry: &mut Registry) {
 
 #[component]
 pub fn App() -> impl IntoElement {
+    let store = Store::new();
+    provide_context(store.clone());
     let mut socket = Socket::new();
-    socket.connect(TOKEN.to_string());
+    socket.connect(TOKEN.to_string(), store);
 
     let content = move || {
         view()
