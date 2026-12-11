@@ -23,45 +23,29 @@ pub fn MessagePane() -> impl IntoElement {
         .flex_1()
         .child(view().gap_1().w_full().flex_col().child(each(
             move || {
-                let selected = servers.selected_id().get().unwrap_or("".to_string());
-                let list = channels.channels_by_server_id(&selected);
-                list
+                selected_channel_id
+                    .get()
+                    .and_then(|channel_id| messages.by_id(channel_id))
+                    .map(|message_signal| message_signal.get())
+                    .unwrap_or_default()
             },
-            |channel| channel.id.clone(),
-            |channel, _index| {
-                let channel = channel.get();
+            |message| message.id.clone(),
+            |message, _index| {
+                let message = message.get();
 
-                channel_item()
-                    .id(channel.id)
-                    .name(channel.name.unwrap_or("".to_string()))
+                message_item()
+                    .id(message.id)
+                    .content(message.content.unwrap_or("".to_string()))
             },
         )))
 }
 
 #[derive(Clone, PartialEq, Props)]
-struct ChannelItemProps {
+struct MessageItemProps {
     id: String,
-    name: String,
+    content: String,
 }
 #[component]
-fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
-    let store: Store = use_context::<Store>().expect("Store context missing");
-
-    let selected_id = store.channels.selected_id();
-    let channel_id = props.id.clone();
-    let press_id = channel_id.clone();
-
-    view()
-        .px_1()
-        .flex_1()
-        .rounded_md()
-        .bg(move || {
-            if selected_id.get().as_deref() == Some(channel_id.as_str()) {
-                rgba(0xffffff1f)
-            } else {
-                rgba(0)
-            }
-        })
-        .on_press(move |_: &PressEvent| selected_id.set(Some(press_id.clone())))
-        .child(text(props.name))
+fn MessageItem(props: MessageItemProps) -> impl IntoElement {
+    view().px_1().child(text(props.content))
 }
