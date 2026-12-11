@@ -8,6 +8,15 @@ pub fn MessagePane() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
     let servers = store.servers;
+    let messages = store.messages;
+
+    let selected_channel_id = channels.selected_id();
+
+    effect(move || {
+        if let Some(channel_id) = selected_channel_id.get() {
+            messages.fetch_messages(channel_id);
+        }
+    });
 
     scroll()
         .bg(colors::SIDEBAR)

@@ -1,0 +1,71 @@
+use std::collections::HashMap;
+
+use fetch::HttpClient;
+use nsh_core::element::{Signal, signal};
+
+use crate::{config, http_client::http_client};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub id: String,
+    pub content: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawMessage {
+    pub id: String,
+    pub content: Option<String>,
+}
+impl From<RawMessage> for Message {
+    fn from(raw: RawMessage) -> Self {
+        Self {
+            id: raw.id,
+            content: raw.content,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct MessagesStore {
+    by_id: Signal<HashMap<String, Signal<Vec<Message>>>>,
+}
+
+impl MessagesStore {
+    pub fn new() -> Self {
+        Self {
+            by_id: signal(HashMap::new()),
+        }
+    }
+
+    pub fn fetch_messages(&self, channel_id: String) {
+        let message_store = *self;
+        crate::socket::runtime().spawn(async move {
+            let client = http_client();
+            match client
+                .get(format!(
+                    "https://nerimity.com/api/channels/{channel_id}/messages?limit=50"
+                ))
+                .header("authorization", config::TOKEN)
+                .fetch_text_body()
+                .await
+            {
+                Ok(body) => println!("response: {body}"),
+                Err(error) => eprintln!("Failed to fetch messages: {error:?}"),
+            }
+        });
+    }
+
+    pub fn insert_all(&self, channel_id: String, new_messages: Vec<RawMessage>) {
+        self.by_id.update(|messages| {
+            messages.insert(
+                channel_id,
+                signal(
+                    new_messages
+                        .into_iter()
+                        .map(Message::from)
+                        .collect::<Vec<Message>>(),
+                ),
+            );
+        });
+    }
+}

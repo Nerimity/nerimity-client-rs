@@ -1,4 +1,4 @@
-use crate::stores::channels::ChannelsStore;
+use crate::stores::{channels::ChannelsStore, messages::MessagesStore};
 
 use super::servers::ServersStore;
 
@@ -6,6 +6,7 @@ use super::servers::ServersStore;
 pub struct Store {
     pub servers: ServersStore,
     pub channels: ChannelsStore,
+    pub messages: MessagesStore,
 }
 
 impl Store {
@@ -13,6 +14,7 @@ impl Store {
         Self {
             servers: ServersStore::new(),
             channels: ChannelsStore::new(),
+            messages: MessagesStore::new(),
         }
     }
 }

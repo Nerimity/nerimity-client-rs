@@ -1,6 +1,7 @@
 pub mod avatar;
 pub mod colors;
 pub mod config;
+pub mod http_client;
 pub mod message_pane;
 pub mod server_channel_drawer;
 pub mod sidebar;

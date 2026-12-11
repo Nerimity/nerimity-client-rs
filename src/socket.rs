@@ -12,7 +12,7 @@ use crate::stores::{channels::Channel, servers::Server, store::Store};
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
 
-fn runtime() -> &'static Runtime {
+pub fn runtime() -> &'static Runtime {
     static RUNTIME: OnceLock<Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
         Builder::new_multi_thread()
