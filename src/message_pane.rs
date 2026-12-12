@@ -1,10 +1,67 @@
-use nsh_core::element::{IntoElement, ParentElement, component, view};
+use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
+use crate::avatar::avatar;
 use crate::colors;
+use crate::stores::messages::Message;
 use crate::stores::store::Store;
+
 #[component]
 pub fn MessagePane() -> impl IntoElement {
+    view().flex_1().child(message_logs()).child(chat_bar())
+}
+
+#[component]
+pub fn ChatBar() -> impl IntoElement {
+    let store = use_context::<Store>().expect("Store context missing");
+    let channels = store.channels;
+
+    let selected_channel = computed(move || channels.selected());
+
+    view()
+        .child(custom_input().placeholder(move || {
+            let placeholder = selected_channel
+                .get()
+                .and_then(|channel: crate::stores::channels::Channel| channel.name)
+                .unwrap_or_default();
+            format!("Message in {placeholder}")
+        }))
+        .m_3()
+}
+
+#[derive(Clone, PartialEq, Props)]
+pub struct CustomInputProps {
+    #[prop(default)]
+    placeholder: Prop<String>,
+}
+
+#[component]
+pub fn CustomInput(props: CustomInputProps) -> impl IntoElement {
+    let focused = signal(false);
+    view()
+        .child(
+            input()
+                .max_h_60()
+                .on_focus(move || focused.set(true))
+                .on_blur(move || focused.set(false))
+                .multiline(true)
+                .placeholder(props.placeholder)
+                .p_2(),
+        )
+        .rounded_md()
+        .border_1()
+        .border_color(rgb(0x333333))
+        .border_b_color(move || {
+            if focused.get() {
+                colors::PRIMARY
+            } else {
+                rgb(0x333333)
+            }
+        })
+}
+
+#[component]
+pub fn MessageLogs() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
     let servers = store.servers;
@@ -18,34 +75,72 @@ pub fn MessagePane() -> impl IntoElement {
         }
     });
 
-    scroll()
-        .bg(colors::SIDEBAR)
-        .flex_1()
-        .child(view().gap_1().w_full().flex_col().child(each(
-            move || {
-                selected_channel_id
-                    .get()
-                    .and_then(|channel_id| messages.by_id(channel_id))
-                    .map(|message_signal| message_signal.get())
-                    .unwrap_or_default()
-            },
-            |message| message.id.clone(),
-            |message, _index| {
-                let message = message.get();
+    let messages = computed(move || {
+        selected_channel_id
+            .get()
+            .and_then(|channel_id| messages.by_id(channel_id))
+            .map(|message_signal| message_signal.get())
+            .unwrap_or_default()
+    });
 
-                message_item()
-                    .id(message.id)
-                    .content(message.content.unwrap_or("".to_string()))
+    dynamic(move || {
+        let channel_id = selected_channel_id.get();
+        let channel_messages = messages.get();
+
+        list(
+            {
+                let channel_messages = channel_messages.clone();
+                move || channel_messages.len()
             },
-        )))
+            {
+                let channel_messages = channel_messages.clone();
+                move |at| {
+                    let message = channel_messages[at.index()].clone();
+                    message_item().message(message)
+                }
+            },
+        )
+        .flex_1()
+        .key(channel_id.clone().unwrap_or_default())
+        .keys(move || {
+            channel_messages
+                .iter()
+                .map(|message| message.id.clone())
+                .collect::<Vec<_>>()
+        })
+        .alignment(ListAlignment::Bottom)
+        .initial_scroll_at_end()
+        .follow_end(px(40.0))
+        .row_gap(px(4.0))
+        .bg(colors::SIDEBAR_BG)
+        .flex_1()
+    })
 }
 
 #[derive(Clone, PartialEq, Props)]
 struct MessageItemProps {
-    id: String,
-    content: String,
+    message: Message,
 }
 #[component]
 fn MessageItem(props: MessageItemProps) -> impl IntoElement {
-    view().px_1().child(text(props.content))
+    view()
+        .flex_1()
+        .w_full()
+        .px_1()
+        .flex_row()
+        .gap_2()
+        .child(
+            avatar()
+                .size_10()
+                .avatar(props.message.created_by.avatar)
+                .cdn_size(40),
+        )
+        .child(
+            view()
+                .flex_1()
+                .w_full()
+                .flex_col()
+                .child(text(props.message.created_by.username))
+                .child(text(props.message.content.unwrap_or_default())),
+        )
 }

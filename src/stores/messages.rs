@@ -5,10 +5,39 @@ use serde::Deserialize;
 
 use crate::{config, http_client::http_client};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
+pub struct User {
+    pub id: String,
+    pub username: String,
+    pub avatar: Option<String>,
+    pub hex_color: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct Message {
     pub id: String,
     pub content: Option<String>,
+    pub created_by: User,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawUser {
+    pub id: String,
+    pub username: String,
+    pub avatar: Option<String>,
+    pub hex_color: String,
+}
+
+impl From<RawUser> for User {
+    fn from(raw: RawUser) -> Self {
+        Self {
+            id: raw.id,
+            username: raw.username,
+            avatar: raw.avatar,
+            hex_color: raw.hex_color,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -16,12 +45,14 @@ pub struct Message {
 pub struct RawMessage {
     pub id: String,
     pub content: Option<String>,
+    pub created_by: RawUser,
 }
 impl From<RawMessage> for Message {
     fn from(raw: RawMessage) -> Self {
         Self {
             id: raw.id,
             content: raw.content,
+            created_by: raw.created_by.into(),
         }
     }
 }

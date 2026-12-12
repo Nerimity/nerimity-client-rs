@@ -10,7 +10,7 @@ pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let servers = store.servers.by_id();
 
-    scroll().bg(colors::SIDEBAR).w_14().child(
+    scroll().bg(colors::SIDEBAR_BG).w_14().child(
         view()
             .gap_1()
             .w_full()

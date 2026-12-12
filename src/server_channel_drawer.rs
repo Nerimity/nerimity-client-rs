@@ -10,7 +10,7 @@ pub fn ServerChannelDrawer() -> impl IntoElement {
     let servers = store.servers;
 
     scroll()
-        .bg(colors::SIDEBAR)
+        .bg(colors::DRAWER_BG)
         .w_48()
         .child(view().gap_1().w_full().flex_col().child(each(
             move || {
@@ -44,6 +44,7 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
 
     view()
         .px_1()
+        .py_1()
         .flex_1()
         .rounded_md()
         .bg(move || {

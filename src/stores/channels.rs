@@ -40,6 +40,10 @@ impl ChannelsStore {
     pub fn selected_id(&self) -> Signal<Option<String>> {
         self.selected_id
     }
+    pub fn selected(&self) -> Option<Channel> {
+        let id = self.selected_id.get()?;
+        self.by_id.with(|map| map.get(&id).cloned())
+    }
 
     pub fn insert(&self, channel: Channel) {
         self.by_id.update(|channels| {
