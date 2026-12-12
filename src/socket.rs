@@ -8,7 +8,10 @@ use tokio::{
     sync::{Mutex, mpsc},
 };
 
-use crate::stores::{channels::Channel, servers::Server, store::Store};
+use crate::{
+    raw_structs::{RawChannel, RawMessage, RawServer},
+    stores::{channels::Channel, servers::Server, store::Store},
+};
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
 
@@ -53,27 +56,15 @@ pub struct Socket {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RawServer {
-    pub id: String,
-    pub name: String,
-    pub avatar: Option<String>,
-    pub hex_color: String,
-    pub created_at: u64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RawChannel {
-    pub id: String,
-    pub name: Option<String>,
-    pub server_id: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct AuthPayload {
     pub servers: Vec<RawServer>,
     pub channels: Vec<RawChannel>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MessageCreatedPayload {
+    message: RawMessage,
 }
 
 impl Socket {
@@ -84,40 +75,57 @@ impl Socket {
         }
     }
 
+    fn handle_message_created(store: &Store, payload: String) {
+        match serde_json::from_str::<MessageCreatedPayload>(&payload) {
+            Ok(payload) => {
+                let message = payload.message;
+                let channel_id = message.channel_id.clone();
+                store.messages.insert(&channel_id, message.into());
+            }
+            Err(error) => eprintln!("Could not parse message payload: {error}"),
+        }
+    }
+
+    fn handle_user_authenticated(store: &Store, payload: String) {
+        match serde_json::from_str::<AuthPayload>(&payload) {
+            Ok(payload) => {
+                for server in payload.servers.into_iter().map(Server::from) {
+                    store.servers.insert(server);
+                }
+                for channel in payload.channels.into_iter().map(Channel::from) {
+                    store.channels.insert(channel);
+                }
+                println!("Authenticated!");
+            }
+            Err(error) => eprintln!("Could not parse authenticated payload: {error}"),
+        }
+    }
+
     pub fn connect(&mut self, token: String, store: Store) {
         self.token = Some(token.clone());
         let (_, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
 
-        let (auth_tx, mut auth_rx) = mpsc::channel::<AuthPayload>(16);
-        let servers_store = store.servers;
-        let channels_store = store.channels;
+        let (event_tx, mut event_rx) = mpsc::channel::<(String, String)>(SOCKET_QUEUE_CAPACITY);
+        let event_store = store.clone();
 
         nsh_core::prelude::spawn(async move {
-            while let Some(payload) = auth_rx.recv().await {
-                for server in payload.servers.into_iter().map(Server::from) {
-                    servers_store.insert(server);
-                }
-                for channel in payload.channels.into_iter().map(Channel::from) {
-                    channels_store.insert(channel);
+            while let Some((event, payload)) = event_rx.recv().await {
+                match event.as_str() {
+                    "user:authenticated" => {
+                        Socket::handle_user_authenticated(&event_store, payload);
+                    }
+                    "message:created" => {
+                        Socket::handle_message_created(&event_store, payload);
+                    }
+                    _ => println!("Unhandled Payload: {event} {payload}"),
                 }
             }
         });
 
         let on_message = move |event: String, payload: String| {
-            if event == "user:authenticated" {
-                match serde_json::from_str::<AuthPayload>(&payload) {
-                    Ok(payload) => {
-                        if let Err(error) = auth_tx.try_send(payload) {
-                            eprintln!("Could not queue authenticated payload: {error}");
-                        }
-                    }
-                    Err(error) => eprintln!("Could not parse authenticated payload: {error}"),
-                }
-                println!("AUTHENTICATED!");
-                return;
+            if let Err(error) = event_tx.try_send((event, payload)) {
+                eprintln!("Could not queue socket event: {error}");
             }
-
-            println!("Received: {event} {payload}");
         };
 
         runtime().spawn(async move {

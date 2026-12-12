@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
-use crate::socket::RawServer;
 use nsh_core::element::{Signal, signal};
+
+use crate::raw_structs::RawServer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Server {

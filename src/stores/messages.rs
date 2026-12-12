@@ -1,9 +1,11 @@
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
-use nsh_core::element::{Signal, signal};
-use serde::Deserialize;
+use nsh_core::element::{Local, Signal, signal};
 
-use crate::{config, http_client::http_client};
+use crate::{config, http_client::http_client, raw_structs::RawMessage};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct User {
@@ -12,49 +14,27 @@ pub struct User {
     pub avatar: Option<String>,
     pub hex_color: String,
 }
+#[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::PropEnum)]
+
+enum MessageStatus {
+    #[default]
+    Sending,
+    Sent,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
+pub struct MessageLocal {
+    status: MessageStatus,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct Message {
     pub id: String,
     pub content: Option<String>,
     pub created_by: User,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RawUser {
-    pub id: String,
-    pub username: String,
-    pub avatar: Option<String>,
-    pub hex_color: String,
-}
-
-impl From<RawUser> for User {
-    fn from(raw: RawUser) -> Self {
-        Self {
-            id: raw.id,
-            username: raw.username,
-            avatar: raw.avatar,
-            hex_color: raw.hex_color,
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RawMessage {
-    pub id: String,
-    pub content: Option<String>,
-    pub created_by: RawUser,
-}
-impl From<RawMessage> for Message {
-    fn from(raw: RawMessage) -> Self {
-        Self {
-            id: raw.id,
-            content: raw.content,
-            created_by: raw.created_by.into(),
-        }
-    }
+    pub channel_id: String,
+    pub local: Option<MessageLocal>,
 }
 
 #[derive(Clone, Copy)]
@@ -62,6 +42,10 @@ pub struct MessagesStore {
     by_channel_id: Signal<HashMap<String, Signal<Vec<Message>>>>,
 }
 
+pub struct SendMessageOptions {
+    channel_id: String,
+    content: String,
+}
 impl MessagesStore {
     pub fn new() -> Self {
         Self {
@@ -119,5 +103,37 @@ impl MessagesStore {
                 ),
             );
         });
+    }
+    pub fn insert(&self, channel_id: &str, new_message: Message) {
+        self.by_channel_id.update(|messages| {
+            let channel_messages = messages.get(channel_id);
+            if let Some(channel_messages) = channel_messages {
+                channel_messages.update(|channel_messages| {
+                    channel_messages.push(new_message);
+                });
+            }
+        });
+    }
+
+    pub fn send_message(&self, options: SendMessageOptions) {
+        let message_id = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock is before 1970")
+            .as_millis()
+            .to_string();
+
+        let message = Message {
+            channel_id: options.channel_id.clone(),
+            id: message_id,
+            content: Some(options.content),
+            created_by: User {
+                id: "123".to_string(),
+                username: "uwu".to_string(),
+                avatar: None,
+                hex_color: "#ffff".to_string(),
+            },
+            local: Some(MessageLocal::default()),
+        };
+        self.insert(&options.channel_id, message);
     }
 }

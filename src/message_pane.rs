@@ -1,3 +1,4 @@
+use nsh_core::EventKind::KeyDown;
 use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
@@ -18,14 +19,23 @@ pub fn ChatBar() -> impl IntoElement {
 
     let selected_channel = computed(move || channels.selected());
 
+    let value = signal(String::new());
+
     view()
-        .child(custom_input().placeholder(move || {
-            let placeholder = selected_channel
-                .get()
-                .and_then(|channel: crate::stores::channels::Channel| channel.name)
-                .unwrap_or_default();
-            format!("Message in {placeholder}")
-        }))
+        .child(
+            custom_input()
+                .on_change(move |new_value: &String| {
+                    value.set(new_value.to_owned());
+                })
+                .value(move || value.get())
+                .placeholder(move || {
+                    let placeholder = selected_channel
+                        .get()
+                        .and_then(|channel: crate::stores::channels::Channel| channel.name)
+                        .unwrap_or_default();
+                    format!("Message in {placeholder}")
+                }),
+        )
         .m_3()
 }
 
@@ -33,10 +43,17 @@ pub fn ChatBar() -> impl IntoElement {
 pub struct CustomInputProps {
     #[prop(default)]
     placeholder: Prop<String>,
+    value: Prop<String>,
+}
+#[derive(Event)]
+pub enum InputEvent {
+    Submit(String),
+    Change(String),
+    KeyDown { key: String, shift: bool },
 }
 
 #[component]
-pub fn CustomInput(props: CustomInputProps) -> impl IntoElement {
+fn CustomInput(props: CustomInputProps, cx: Scope<InputEvent>) -> impl IntoElement {
     let focused = signal(false);
     view()
         .child(
@@ -46,6 +63,10 @@ pub fn CustomInput(props: CustomInputProps) -> impl IntoElement {
                 .on_blur(move || focused.set(false))
                 .multiline(true)
                 .placeholder(props.placeholder)
+                .on_change(move |value: &str| {
+                    cx.emit(InputEvent::Change(value.to_owned()));
+                })
+                .value(props.value)
                 .p_2(),
         )
         .rounded_md()
