@@ -5,6 +5,7 @@ pub mod http_client;
 pub mod message_pane;
 pub mod raw_structs;
 pub mod server_channel_drawer;
+pub mod services;
 pub mod sidebar;
 pub mod socket;
 pub mod stores;
@@ -13,6 +14,7 @@ use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
 use crate::config::TOKEN;
+use crate::http_client::http_client;
 use crate::socket::Socket;
 use crate::stores::store::Store;
 
@@ -29,6 +31,8 @@ pub fn App() -> impl IntoElement {
 
     provide_context(store.clone());
     let mut socket = Socket::new();
+    let client = http_client();
+    client.set_token(TOKEN.to_string());
     socket.connect(TOKEN.to_string(), store);
 
     let content = move || {

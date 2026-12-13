@@ -122,7 +122,7 @@ pub fn MessageList() -> impl IntoElement {
 
     effect(move || {
         if let Some(channel_id) = selected_channel_id.get() {
-            messages.fetch_messages(channel_id);
+            messages.fetch_and_store_messages(channel_id);
         }
     });
 
