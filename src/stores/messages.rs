@@ -1,9 +1,7 @@
-use std::{
-    collections::HashMap,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::collections::HashMap;
 
 use nsh_core::element::{Signal, signal};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
     raw_structs::RawMessage,

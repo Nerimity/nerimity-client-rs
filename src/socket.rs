@@ -1,12 +1,9 @@
-use fast_websocket_client::{WebSocket, WebSocketBuilder, WebSocketClientError};
+use ewebsock::{WsEvent, WsMessage, WsSender};
 use rust_zstd::decompress;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::{Arc, OnceLock};
-use tokio::{
-    runtime::{Builder, Runtime},
-    sync::{Mutex, mpsc},
-};
+use std::ops::ControlFlow;
+use tokio::sync::mpsc;
 
 use crate::{
     raw_structs::{RawChannel, RawMessage, RawServer, RawUser},
@@ -14,16 +11,6 @@ use crate::{
 };
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
-
-pub fn runtime() -> &'static Runtime {
-    static RUNTIME: OnceLock<Runtime> = OnceLock::new();
-    RUNTIME.get_or_init(|| {
-        Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .expect("failed to create Tokio runtime")
-    })
-}
 
 enum OutgoingCmd {
     SendText(String),
@@ -114,7 +101,8 @@ impl Socket {
 
     pub fn connect(&mut self, token: String, store: Store) {
         self.token = Some(token.clone());
-        let (_, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
+        let (cmd_tx, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
+        self.cmd_tx = Some(cmd_tx);
 
         let (event_tx, mut event_rx) = mpsc::channel::<(String, String)>(SOCKET_QUEUE_CAPACITY);
         let event_store = store.clone();
@@ -148,7 +136,7 @@ impl Socket {
             }
         };
 
-        runtime().spawn(async move {
+        nsh_core::prelude::spawn(async move {
             if let Err(error) = run_client(token, cmd_rx, on_message).await {
                 println!("WebSocket client failed: {error}");
             }
@@ -175,87 +163,71 @@ impl Socket {
     }
 }
 
-async fn emit(ws: &WebSocket, event: &str, payload: Value) -> Result<(), WebSocketClientError> {
+fn emit(ws: &mut WsSender, event: &str, payload: Value) -> Result<(), String> {
     let value = json!([event, payload]);
-    let s = serde_json::to_string(&value).unwrap();
+    let s = serde_json::to_string(&value).map_err(|error| error.to_string())?;
 
-    ws.send(&format!("42{s}")).await
+    ws.send(WsMessage::Text(format!("42{s}")));
+    Ok(())
 }
 
-enum Incoming {
-    Text(String),
-    Closed,
+#[cfg(not(target_arch = "wasm32"))]
+fn initialize_tls_provider() {
+    static INITIALIZED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    INITIALIZED.get_or_init(|| {
+        if rustls::crypto::CryptoProvider::get_default().is_none()
+            && rustls::crypto::ring::default_provider()
+                .install_default()
+                .is_err()
+            && rustls::crypto::CryptoProvider::get_default().is_none()
+        {
+            panic!("failed to install the Rustls crypto provider");
+        }
+    });
 }
 
 async fn run_client(
     token: String,
     mut cmd_rx: mpsc::Receiver<OutgoingCmd>,
     on_message: impl Fn(String, String) + Send + Sync + 'static,
-) -> Result<(), WebSocketClientError> {
-    let (in_tx, mut in_rx) = mpsc::channel::<Incoming>(SOCKET_QUEUE_CAPACITY);
-    let close_tx = in_tx.clone();
+) -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    initialize_tls_provider();
 
-    let last_binary_event = Arc::new(Mutex::new(None));
-    let binary_event = Arc::clone(&last_binary_event);
-
-    let on_message = Arc::new(on_message);
-    let binary_on_message = Arc::clone(&on_message);
-
-    let ws = WebSocketBuilder::new()
-        .on_binary(move |b| {
-            let last_binary_event = Arc::clone(&binary_event);
-            let on_message = Arc::clone(&binary_on_message);
-
-            async move {
-                let original = decompress(&b).expect("valid zstd frame");
-
-                match String::from_utf8(original) {
-                    Ok(text) => {
-                        if let Some(event) = last_binary_event.lock().await.clone() {
-                            on_message(event, text);
-                        }
-                    }
-                    Err(error) => println!("decompressed binary is not valid UTF-8: {error}"),
-                }
+    let (event_tx, mut event_rx) = mpsc::channel::<WsEvent>(SOCKET_QUEUE_CAPACITY);
+    let mut ws = ewebsock::ws_connect(
+        "wss://nerimity.com/socket.io/?EIO=4&transport=websocket".to_owned(),
+        ewebsock::Options::default(),
+        Box::new(move |event| match event_tx.try_send(event) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(error) => {
+                eprintln!("Could not queue incoming WebSocket event: {error}");
+                ControlFlow::Continue(())
             }
-        })
-        .on_message(move |text| {
-            let in_tx = in_tx.clone();
-            async move {
-                if let Err(error) = in_tx.send(Incoming::Text(text)).await {
-                    eprintln!("Could not queue incoming WebSocket message: {error}");
-                }
-            }
-        })
-        .on_close(move |_| {
-            let close_tx = close_tx.clone();
-            async move {
-                println!("close");
-                if let Err(error) = close_tx.send(Incoming::Closed).await {
-                    eprintln!("Could not queue WebSocket close event: {error}");
-                }
-            }
-        })
-        .connect("wss://nerimity.com/socket.io/?EIO=4&transport=websocket")
-        .await?;
+        }),
+    )?;
+    let mut last_binary_event = None;
 
     loop {
         tokio::select! {
-            Some(incoming) = in_rx.recv() => {
-                match incoming {
-                    Incoming::Closed => {
-                        ws.close().await;
+            Some(event) = event_rx.recv() => {
+                match event {
+                    WsEvent::Opened => {}
+                    WsEvent::Closed => {
+                        ws.close();
                         break;
                     }
-                    Incoming::Text(text) => {
-
+                    WsEvent::Error(error) => {
+                        eprintln!("WebSocket error: {error}");
+                    }
+                    WsEvent::Message(WsMessage::Text(text)) => {
                         if text == "2" {
-                            ws.send("3").await?;
+                            ws.send(WsMessage::Text("3".to_owned()));
                         }
-                         if text.starts_with('0') {
-                            ws.send("40").await?;
+                        if text.starts_with('0') {
+                            ws.send(WsMessage::Text("40".to_owned()));
                         }
-                         if text.starts_with("40") {
+                        if text.starts_with("40") {
                             let raw: String = text.chars().skip(2).collect();
                             let payload: Value  = serde_json::from_str(&raw).unwrap();
                             let socket_id = payload
@@ -266,13 +238,13 @@ async fn run_client(
                                 "socket:connected".to_owned(),
                                 json!({"socket_id": socket_id}).to_string(),
                             );
-                            emit(&ws, "user:authenticate", json!({"token": token, "compression": "zstd", "partial": true})).await?;
+                            emit(&mut ws, "user:authenticate", json!({"token": token, "compression": "zstd", "partial": true}))?;
                         }
                         if text.starts_with("451-") {
                             let raw: String = text.chars().skip(4).collect();
                             let payload: Value  = serde_json::from_str(&raw).unwrap();
                             if let Some(event) = payload.get(0).and_then(Value::as_str) {
-                                *last_binary_event.lock().await = Some(event.to_owned());
+                                last_binary_event = Some(event.to_owned());
                             } else {
                                 println!("Socket.IO binary packet has no string event name");
                             }
@@ -288,17 +260,31 @@ async fn run_client(
                                 println!("Socket.IO event packet has no string event name");
                             }
                         }
-
                     }
+                    WsEvent::Message(WsMessage::Binary(binary)) => {
+                        let original = decompress(&binary).expect("valid zstd frame");
+                        match String::from_utf8(original) {
+                            Ok(text) => {
+                                if let Some(event) = last_binary_event.clone() {
+                                    on_message(event, text);
+                                }
+                            }
+                            Err(error) => println!("decompressed binary is not valid UTF-8: {error}"),
+                        }
+                    }
+                    WsEvent::Message(WsMessage::Unknown(message)) => {
+                        println!("Unhandled WebSocket message: {message}");
+                    }
+                    WsEvent::Message(WsMessage::Ping(_) | WsMessage::Pong(_)) => {}
                 }
             }
-                Some(cmd) = cmd_rx.recv() => {
+            Some(cmd) = cmd_rx.recv() => {
                 match cmd {
                     OutgoingCmd::SendText(msg) => {
-                        ws.send(&msg).await?;
+                        ws.send(WsMessage::Text(msg));
                     }
                     OutgoingCmd::Close => {
-                        ws.close().await;
+                        ws.close();
                         break;
                     }
                 }
@@ -307,6 +293,5 @@ async fn run_client(
         }
     }
 
-    let _ = ws.await_shutdown().await;
     Ok(())
 }

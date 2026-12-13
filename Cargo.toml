@@ -10,16 +10,18 @@ publish = false
 nsh-core = "0.9.0"
 nsh-base = "0.9.0"
 env_logger = "0.11"
-fast_websocket_client = "1.0.1"
-tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+ewebsock = { version = "0.8.0", features = ["tls"] }
+tokio = { version = "1.54.1", features = ["macros", "sync"] }
 serde_json = "1.0.157"
 rust-zstd = "=0.4.1"
 serde = { version = "1.0.230", features = ["derive"] }
 url = "2.5.9"
+web-time = "1.1.0"
 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
