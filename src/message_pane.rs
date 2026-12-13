@@ -114,13 +114,14 @@ pub fn MessageLogs() -> impl IntoElement {
         selected_channel_id
             .get()
             .and_then(|channel_id| messages.by_id(channel_id))
-            .map(|message_signal| message_signal.get())
             .unwrap_or_default()
     });
 
     list(
         move || messages.with(Vec::len),
-        move |at| message_item().message(messages.with(|messages| messages[at.index()].clone())),
+        move |at| {
+            message_item().message(move || messages.with(|messages| messages[at.index()].clone()))
+        },
     )
     .flex_1()
     .keys(move || {
@@ -141,7 +142,7 @@ pub fn MessageLogs() -> impl IntoElement {
 
 #[derive(Clone, PartialEq, Props)]
 struct MessageItemProps {
-    message: Message,
+    message: Prop<Message>,
 }
 #[component]
 fn MessageItem(props: MessageItemProps) -> impl IntoElement {
@@ -154,7 +155,7 @@ fn MessageItem(props: MessageItemProps) -> impl IntoElement {
         .child(
             avatar()
                 .size_10()
-                .avatar(props.message.created_by.avatar)
+                .avatar(move || props.message.get().created_by.avatar)
                 .cdn_size(40),
         )
         .child(
@@ -162,7 +163,9 @@ fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                 .flex_1()
                 .w_full()
                 .flex_col()
-                .child(text(props.message.created_by.username))
-                .child(text(props.message.content.unwrap_or_default())),
+                .child(text(move || props.message.get().created_by.username))
+                .child(text(move || {
+                    props.message.get().content.unwrap_or_default()
+                })),
         )
 }

@@ -39,7 +39,7 @@ pub struct Message {
 
 #[derive(Clone, Copy)]
 pub struct MessagesStore {
-    by_channel_id: Signal<HashMap<String, Signal<Vec<Message>>>>,
+    by_channel_id: Signal<HashMap<String, Vec<Message>>>,
 }
 
 pub struct SendMessageOptions {
@@ -53,9 +53,9 @@ impl MessagesStore {
         }
     }
 
-    pub fn by_id(&self, channel_id: String) -> Option<Signal<Vec<Message>>> {
+    pub fn by_id(&self, channel_id: String) -> Option<Vec<Message>> {
         self.by_channel_id
-            .with(|messages| messages.get(&channel_id).copied())
+            .with(|messages| messages.get(&channel_id).cloned())
     }
 
     pub fn fetch_messages(&self, channel_id: String) {
@@ -95,22 +95,18 @@ impl MessagesStore {
         self.by_channel_id.update(|messages| {
             messages.insert(
                 channel_id,
-                signal(
-                    new_messages
-                        .into_iter()
-                        .map(Message::from)
-                        .collect::<Vec<Message>>(),
-                ),
+                new_messages
+                    .into_iter()
+                    .map(Message::from)
+                    .collect::<Vec<Message>>(),
             );
         });
     }
     pub fn insert(&self, channel_id: &str, new_message: Message) {
         self.by_channel_id.update(|messages| {
-            let channel_messages = messages.get(channel_id);
+            let channel_messages = messages.get_mut(channel_id);
             if let Some(channel_messages) = channel_messages {
-                channel_messages.update(|channel_messages| {
-                    channel_messages.push(new_message);
-                });
+                channel_messages.push(new_message);
             }
         });
     }
