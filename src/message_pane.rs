@@ -118,38 +118,26 @@ pub fn MessageLogs() -> impl IntoElement {
             .unwrap_or_default()
     });
 
-    dynamic(move || {
-        let channel_id = selected_channel_id.get();
-        let channel_messages = messages.get();
-
-        list(
-            {
-                let channel_messages = channel_messages.clone();
-                move || channel_messages.len()
-            },
-            {
-                let channel_messages = channel_messages.clone();
-                move |at| {
-                    let message = channel_messages[at.index()].clone();
-                    message_item().message(message)
-                }
-            },
-        )
-        .flex_1()
-        .key(channel_id.clone().unwrap_or_default())
-        .keys(move || {
-            channel_messages
+    list(
+        move || messages.with(Vec::len),
+        move |at| message_item().message(messages.with(|messages| messages[at.index()].clone())),
+    )
+    .flex_1()
+    .keys(move || {
+        messages.with(|items| {
+            items
                 .iter()
-                .map(|message| message.id.clone())
+                .enumerate()
+                .map(|(_, m)| m.id.clone())
                 .collect::<Vec<_>>()
         })
-        .alignment(ListAlignment::Bottom)
-        .initial_scroll_at_end()
-        .follow_end(px(40.0))
-        .row_gap(px(4.0))
-        .bg(colors::SIDEBAR_BG)
-        .flex_1()
     })
+    .alignment(ListAlignment::Bottom)
+    .initial_scroll_at_end()
+    .follow_end(px(40.0))
+    .row_gap(px(4.0))
+    .bg(colors::SIDEBAR_BG)
+    .flex_1()
 }
 
 #[derive(Clone, PartialEq, Props)]
