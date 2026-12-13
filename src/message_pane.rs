@@ -103,6 +103,18 @@ fn CustomInput(props: CustomInputProps, cx: Scope<InputEvent>) -> impl IntoEleme
 pub fn MessageLogs() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
+    let selected_channel_id = channels.selected_id();
+
+    dynamic(move || {
+        let channel_id = selected_channel_id.get();
+        message_list()
+    })
+}
+
+#[component]
+pub fn MessageList() -> impl IntoElement {
+    let store = use_context::<Store>().expect("Store context missing");
+    let channels = store.channels;
     let servers = store.servers;
     let messages = store.messages;
 

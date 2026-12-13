@@ -27,11 +27,7 @@ pub fn Avatar(props: AvatarProps) -> impl IntoElement {
     });
 
     view().rounded_full().overflow_hidden().child(
-        when(
-            move || image_url.get().is_empty(),
-            || view().w_10().h_10().into_element(),
-        )
-        .otherwise(move || {
+        when(move || image_url.get().is_empty(), || view().into_element()).otherwise(move || {
             image(move || image_url.get())
                 .w_full()
                 .h_full()
