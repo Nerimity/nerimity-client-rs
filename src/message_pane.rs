@@ -1,10 +1,9 @@
-use nsh_core::EventKind::KeyDown;
 use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
 use crate::avatar::avatar;
 use crate::colors;
-use crate::stores::messages::Message;
+use crate::stores::messages::{Message, SendMessageOptions};
 use crate::stores::store::Store;
 
 #[component]
@@ -16,6 +15,7 @@ pub fn MessagePane() -> impl IntoElement {
 pub fn ChatBar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
+    let messages = store.messages;
 
     let selected_channel = computed(move || channels.selected());
 
@@ -26,6 +26,16 @@ pub fn ChatBar() -> impl IntoElement {
             custom_input()
                 .on_change(move |new_value: &String| {
                     value.set(new_value.to_owned());
+                })
+                .on_submit(move |submitted: &String| {
+                    let selected_channel = selected_channel.get();
+                    if let Some(selected_channel) = selected_channel {
+                        messages.send_message(SendMessageOptions {
+                            channel_id: selected_channel.id,
+                            content: submitted.clone(),
+                        });
+                        value.set(String::new());
+                    }
                 })
                 .value(move || value.get())
                 .placeholder(move || {
@@ -49,7 +59,6 @@ pub struct CustomInputProps {
 pub enum InputEvent {
     Submit(String),
     Change(String),
-    KeyDown { key: String, shift: bool },
 }
 
 #[component]
@@ -63,6 +72,11 @@ fn CustomInput(props: CustomInputProps, cx: Scope<InputEvent>) -> impl IntoEleme
                 .on_blur(move || focused.set(false))
                 .multiline(true)
                 .placeholder(props.placeholder)
+                .submit_behavior(SubmitBehavior::Submit)
+                .return_key_type(ReturnKeyType::Send)
+                .on_submit(move |value: &str| {
+                    cx.emit(InputEvent::Submit(value.to_owned()));
+                })
                 .on_change(move |value: &str| {
                     cx.emit(InputEvent::Change(value.to_owned()));
                 })

@@ -3,7 +3,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use nsh_core::element::{Local, Signal, signal};
+use nsh_core::element::{Signal, signal};
 
 use crate::{config, http_client::http_client, raw_structs::RawMessage};
 
@@ -43,8 +43,8 @@ pub struct MessagesStore {
 }
 
 pub struct SendMessageOptions {
-    channel_id: String,
-    content: String,
+    pub channel_id: String,
+    pub content: String,
 }
 impl MessagesStore {
     pub fn new() -> Self {
