@@ -23,7 +23,7 @@ fn main() -> impl std::process::Termination {
             title: "nerimity-client-rs".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             app_id: "com.example.nerimityclientrs".to_owned(),
-            size: (480, 640),
+            size: (800, 600),
             ..Default::default()
         },
     )
