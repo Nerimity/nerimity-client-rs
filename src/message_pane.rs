@@ -133,7 +133,6 @@ pub fn MessageLogs() -> impl IntoElement {
         })
     })
     .alignment(ListAlignment::Bottom)
-    .initial_scroll_at_end()
     .follow_end(px(40.0))
     .row_gap(px(4.0))
     .bg(colors::SIDEBAR_BG)
