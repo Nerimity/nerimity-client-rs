@@ -9,7 +9,7 @@ use tokio::{
 };
 
 use crate::{
-    raw_structs::{RawChannel, RawMessage, RawServer},
+    raw_structs::{RawChannel, RawMessage, RawServer, RawUser},
     stores::{channels::Channel, servers::Server, store::Store},
 };
 
@@ -59,6 +59,7 @@ pub struct Socket {
 pub struct AuthPayload {
     pub servers: Vec<RawServer>,
     pub channels: Vec<RawChannel>,
+    pub user: RawUser,
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,6 +96,9 @@ impl Socket {
                 for channel in payload.channels.into_iter().map(Channel::from) {
                     store.channels.insert(channel);
                 }
+
+                store.account.set_user(payload.user);
+
                 println!("Authenticated!");
             }
             Err(error) => eprintln!("Could not parse authenticated payload: {error}"),

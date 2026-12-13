@@ -31,7 +31,12 @@ pub fn Avatar(props: AvatarProps) -> impl IntoElement {
             move || image_url.get().is_empty(),
             || view().w_10().h_10().into_element(),
         )
-        .otherwise(move || image(image_url.get()).w_full().h_full().into_element()),
+        .otherwise(move || {
+            image(move || image_url.get())
+                .w_full()
+                .h_full()
+                .into_element()
+        }),
     )
 }
 

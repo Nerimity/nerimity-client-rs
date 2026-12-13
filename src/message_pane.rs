@@ -16,6 +16,7 @@ pub fn ChatBar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
     let messages = store.messages;
+    let account = store.account;
 
     let selected_channel = computed(move || channels.selected());
 
@@ -30,10 +31,13 @@ pub fn ChatBar() -> impl IntoElement {
                 .on_submit(move |submitted: &String| {
                     let selected_channel = selected_channel.get();
                     if let Some(selected_channel) = selected_channel {
-                        messages.send_message(SendMessageOptions {
-                            channel_id: selected_channel.id,
-                            content: submitted.clone(),
-                        });
+                        messages.send_message(
+                            SendMessageOptions {
+                                channel_id: selected_channel.id,
+                                content: submitted.clone(),
+                            },
+                            &account,
+                        );
                         value.set(String::new());
                     }
                 })

@@ -5,7 +5,9 @@ use std::{
 
 use nsh_core::element::{Signal, signal};
 
-use crate::{config, http_client::http_client, raw_structs::RawMessage};
+use crate::{
+    config, http_client::http_client, raw_structs::RawMessage, stores::account::AccountStore,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct User {
@@ -111,23 +113,22 @@ impl MessagesStore {
         });
     }
 
-    pub fn send_message(&self, options: SendMessageOptions) {
+    pub fn send_message(&self, options: SendMessageOptions, account: &AccountStore) {
         let message_id = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("system clock is before 1970")
             .as_millis()
             .to_string();
 
+        let Some(user) = account.user().get() else {
+            return;
+        };
+
         let message = Message {
             channel_id: options.channel_id.clone(),
             id: message_id,
             content: Some(options.content),
-            created_by: User {
-                id: "123".to_string(),
-                username: "uwu".to_string(),
-                avatar: None,
-                hex_color: "#ffff".to_string(),
-            },
+            created_by: user,
             local: Some(MessageLocal::default()),
         };
         self.insert(&options.channel_id, message);
