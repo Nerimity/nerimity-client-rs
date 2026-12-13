@@ -1685,6 +1685,8 @@ dependencies = [
  "ohno",
  "pin-project",
  "recoverable",
+ "serde_core",
+ "serde_json",
  "templated_uri",
  "thread_aware",
  "tick",

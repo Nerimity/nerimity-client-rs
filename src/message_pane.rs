@@ -3,7 +3,7 @@ use nsh_core::prelude::*;
 
 use crate::avatar::avatar;
 use crate::colors;
-use crate::stores::messages::{Message, SendMessageOptions};
+use crate::stores::messages::{Message, MessageState, SendMessageOptions};
 use crate::stores::store::Store;
 
 #[component]
@@ -184,4 +184,14 @@ fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                     props.message.get().content.unwrap_or_default()
                 })),
         )
+        .opacity(move || {
+            let state = props.message.get().local.map(|l| l.state);
+            let Some(state) = state else {
+                return 1.0;
+            };
+            match state {
+                MessageState::Sending => 0.5_f32,
+                _ => 1.0,
+            }
+        })
 }

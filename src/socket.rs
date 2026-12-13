@@ -66,6 +66,7 @@ pub struct AuthPayload {
 #[serde(rename_all = "camelCase")]
 struct MessageCreatedPayload {
     message: RawMessage,
+    socket_id: Option<String>,
 }
 
 impl Socket {
@@ -79,6 +80,12 @@ impl Socket {
     fn handle_message_created(store: &Store, payload: String) {
         match serde_json::from_str::<MessageCreatedPayload>(&payload) {
             Ok(payload) => {
+                if let Some(socket_id) = payload.socket_id {
+                    if socket_id == store.account.socket_id().get().unwrap_or_default() {
+                        return;
+                    }
+                };
+
                 let message = payload.message;
                 let channel_id = message.channel_id.clone();
                 store.messages.insert(&channel_id, message.into());
@@ -115,6 +122,15 @@ impl Socket {
         nsh_core::prelude::spawn(async move {
             while let Some((event, payload)) = event_rx.recv().await {
                 match event.as_str() {
+                    "socket:connected" => {
+                        if let Ok(payload) = serde_json::from_str::<Value>(&payload) {
+                            let socket_id = payload
+                                .get("socket_id")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned);
+                            event_store.account.set_socket_id(socket_id);
+                        }
+                    }
                     "user:authenticated" => {
                         Socket::handle_user_authenticated(&event_store, payload);
                     }
@@ -240,6 +256,16 @@ async fn run_client(
                             ws.send("40").await?;
                         }
                          if text.starts_with("40") {
+                            let raw: String = text.chars().skip(2).collect();
+                            let payload: Value  = serde_json::from_str(&raw).unwrap();
+                            let socket_id = payload
+                                .get("sid")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned);
+                            on_message(
+                                "socket:connected".to_owned(),
+                                json!({"socket_id": socket_id}).to_string(),
+                            );
                             emit(&ws, "user:authenticate", json!({"token": token, "compression": "zstd", "partial": true})).await?;
                         }
                         if text.starts_with("451-") {

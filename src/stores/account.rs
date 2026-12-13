@@ -29,15 +29,25 @@ impl From<RawServer> for Server {
 #[derive(Clone, Copy)]
 pub struct AccountStore {
     user: Signal<Option<User>>,
+    socket_id: Signal<Option<String>>,
 }
 
 impl AccountStore {
     pub fn new() -> Self {
-        Self { user: signal(None) }
+        Self {
+            user: signal(None),
+            socket_id: signal(None),
+        }
     }
 
     pub fn user(&self) -> Signal<Option<User>> {
         self.user
+    }
+    pub fn socket_id(&self) -> Signal<Option<String>> {
+        self.socket_id
+    }
+    pub fn set_socket_id(&self, socket_id: Option<String>) {
+        self.socket_id.set(socket_id);
     }
 
     pub fn set_user(&self, raw_user: RawUser) {

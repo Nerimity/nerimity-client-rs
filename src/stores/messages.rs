@@ -18,7 +18,7 @@ pub struct User {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::PropEnum)]
 
-enum MessageStatus {
+pub enum MessageState {
     #[default]
     Sending,
     Sent,
@@ -27,7 +27,7 @@ enum MessageStatus {
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct MessageLocal {
-    status: MessageStatus,
+    pub state: MessageState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
@@ -79,7 +79,7 @@ impl MessagesStore {
                     Ok(body) => {
                         match serde_json::from_str::<Vec<RawMessage>>(&body) {
                             Ok(messages) => {
-                                println!("response: {:?}", messages);
+                                println!("Fetched Messages from channel: {}", channel_id);
                                 message_store.insert_all(channel_id, messages);
                             }
                             Err(error) => {
@@ -114,6 +114,11 @@ impl MessagesStore {
     }
 
     pub fn send_message(&self, options: SendMessageOptions, account: &AccountStore) {
+        let content = options.content.trim().to_string();
+        if content.is_empty() {
+            return;
+        }
+
         let message_id = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("system clock is before 1970")
@@ -126,11 +131,56 @@ impl MessagesStore {
 
         let message = Message {
             channel_id: options.channel_id.clone(),
-            id: message_id,
-            content: Some(options.content),
+            id: message_id.clone(),
+            content: Some(content.clone()),
             created_by: user,
             local: Some(MessageLocal::default()),
         };
         self.insert(&options.channel_id, message);
+
+        let channel_id = options.channel_id.clone();
+        let content = content.clone();
+
+        let payload = serde_json::json!({
+            "content": content,
+            "socketId": account.socket_id().get().unwrap_or_default()
+        });
+        let message_store = *self;
+
+        nsh_core::element::Owner::detached().run(move || {
+            nsh_core::prelude::spawn(async move {
+                let client = http_client();
+
+                match client
+                    .post(format!(
+                        "https://nerimity.com/api/channels/{channel_id}/messages"
+                    ))
+                    .header("authorization", config::TOKEN)
+                    .json(&payload)
+                    .fetch_text_body()
+                    .await
+                {
+                    Ok(body) => match serde_json::from_str::<RawMessage>(&body) {
+                        Ok(raw_message) => {
+                            println!("Message Sent!");
+
+                            let sent_message: Message = raw_message.into();
+
+                            message_store.by_channel_id.update(|channels| {
+                                if let Some(messages) = channels.get_mut(&sent_message.channel_id) {
+                                    if let Some(index) =
+                                        messages.iter().position(|message| message.id == message_id)
+                                    {
+                                        messages[index] = sent_message;
+                                    }
+                                }
+                            });
+                        }
+                        Err(error) => eprintln!("Failed to parse message: {error:?}"),
+                    },
+                    Err(error) => eprintln!("Failed to send message: {error:?}"),
+                }
+            });
+        });
     }
 }
