@@ -37,6 +37,7 @@ pub struct Message {
     pub content: Option<String>,
     pub created_by: User,
     pub channel_id: String,
+    pub created_at: i64,
     pub local: Option<MessageLocal>,
 }
 
@@ -123,6 +124,7 @@ impl MessagesStore {
             id: message_id.clone(),
             content: Some(content.clone()),
             created_by: user,
+            created_at: 0,
             local: Some(MessageLocal::default()),
         };
         self.insert(&options.channel_id, message);

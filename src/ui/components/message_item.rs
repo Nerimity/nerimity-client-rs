@@ -1,6 +1,8 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
+use crate::ui::theme;
+use crate::utils::time::friendly_timestamp;
 use crate::{
     stores::messages::{Message, MessageState},
     ui::components::{avatar::avatar, markup::markup},
@@ -42,7 +44,13 @@ pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                 px(12.0)
             }
         })
-        .bg(move || if hovered.get() { rgb(0xff0000) } else { rgb(0) })
+        .bg(move || {
+            if hovered.get() {
+                theme::ITEM_HOVERED_COLOR
+            } else {
+                rgb(0)
+            }
+        })
         .child(
             when(
                 move || !should_group.get(),
@@ -50,6 +58,7 @@ pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                     avatar()
                         .size_10()
                         .avatar(move || props.message.get().created_by.avatar)
+                        .hovered(move || hovered.get())
                         .cdn_size(40)
                 },
             )
@@ -62,10 +71,7 @@ pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                 .flex_col()
                 .child(when(
                     move || !should_group.get(),
-                    move || {
-                        text(move || props.message.get().created_by.username)
-                            .font_weight(FontWeight::MEDIUM)
-                    },
+                    move || message_header().message(props.message),
                 ))
                 .child(
                     markup()
@@ -84,4 +90,28 @@ pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                 _ => 1.0,
             }
         })
+}
+
+#[derive(Clone, PartialEq, Props)]
+pub struct MessageHeaderProps {
+    message: Prop<Message>,
+}
+
+#[component]
+fn MessageHeader(props: MessageHeaderProps) -> impl IntoElement {
+    view()
+        .flex_row()
+        .gap_2()
+        .items_center()
+        .child(
+            text(move || props.message.get().created_by.username).font_weight(FontWeight::MEDIUM),
+        )
+        .child(
+            text(move || {
+                friendly_timestamp(props.message.get().created_at, false)
+                    .unwrap_or("Invalid Date".to_string())
+            })
+            .opacity(0.6)
+            .text_xs(),
+        )
 }

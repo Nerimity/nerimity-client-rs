@@ -3,6 +3,7 @@ pub mod config;
 pub mod services;
 pub mod stores;
 pub mod ui;
+pub mod utils;
 
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;

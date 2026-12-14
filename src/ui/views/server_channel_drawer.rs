@@ -3,6 +3,7 @@ use nsh_core::prelude::*;
 
 use crate::stores::app_state::Store;
 use crate::theme;
+use crate::ui::components::basic_item::basic_item;
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
@@ -42,18 +43,11 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     let channel_id = props.id.clone();
     let press_id = channel_id.clone();
 
-    view()
+    basic_item()
         .px_1()
         .py_1()
         .flex_1()
-        .rounded_md()
-        .bg(move || {
-            if selected_id.get().as_deref() == Some(channel_id.as_str()) {
-                rgba(0xffffff1f)
-            } else {
-                rgba(0)
-            }
-        })
-        .on_press(move |_: &PressEvent| selected_id.set(Some(press_id.clone())))
+        .selected(move || selected_id.get().as_deref() == Some(channel_id.as_str()))
+        .on_press(move || selected_id.set(Some(press_id.clone())))
         .child(text(props.name))
 }

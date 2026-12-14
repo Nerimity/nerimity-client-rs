@@ -48,6 +48,7 @@ pub struct RawMessage {
     pub content: Option<String>,
     pub created_by: RawUser,
     pub channel_id: String,
+    pub created_at: i64,
 }
 impl From<RawMessage> for Message {
     fn from(raw: RawMessage) -> Self {
@@ -56,6 +57,7 @@ impl From<RawMessage> for Message {
             content: raw.content,
             created_by: raw.created_by.into(),
             channel_id: raw.channel_id,
+            created_at: raw.created_at,
             local: None,
         }
     }

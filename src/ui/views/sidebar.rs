@@ -6,6 +6,7 @@ use crate::stores::app_state::Store;
 use crate::stores::servers::Server;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
+use crate::ui::components::basic_item::basic_item;
 #[component]
 pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
@@ -45,22 +46,17 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
     let press_id = server_id.clone();
     let hovered = signal(false);
 
-    view()
+    basic_item()
         .px_1()
         .rounded_md()
-        .bg(move || {
-            if selected_server_id.get().as_deref() == Some(server_id.as_str()) {
-                rgba(0xffffff1f)
-            } else {
-                rgba(0)
-            }
+        .on_hover(move |hover: &bool| {
+            hovered.set(hover.clone());
         })
-        .on_press(move |_: &PressEvent| {
+        .on_press(move || {
             selected_server_id.set(Some(press_id.clone()));
             selected_channel_id.set(Some(props.server.get().default_channel_id));
         })
-        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
-        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+        .selected(move || selected_server_id.get().as_deref() == Some(server_id.as_str()))
         .child(
             avatar()
                 .avatar(server.avatar)
@@ -72,7 +68,7 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
             tooltip()
                 .placement(Placement::Right)
                 .rounded_md()
-                .bg(rgb(0x111827))
+                .bg(theme::TOOLTIP_BG)
                 .px_2()
                 .py_1()
                 .child(text(server.name).text_color(white())),
