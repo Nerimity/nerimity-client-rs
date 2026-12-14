@@ -1,4 +1,4 @@
-use crate::{http_client::http_client, raw_structs::RawMessage};
+use crate::api::{api_types::RawMessage, http_client::http_client};
 
 pub async fn get_messages(channel_id: &str) -> Result<Vec<RawMessage>, String> {
     println!("GETTING MESSAGES");

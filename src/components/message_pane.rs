@@ -1,10 +1,10 @@
 use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
-use crate::avatar::avatar;
 use crate::colors;
+use crate::components::avatar::avatar;
+use crate::stores::app_state::Store;
 use crate::stores::messages::{Message, MessageState, SendMessageOptions};
-use crate::stores::store::Store;
 
 #[component]
 pub fn MessagePane() -> impl IntoElement {

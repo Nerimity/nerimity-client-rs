@@ -1,22 +1,18 @@
-pub mod avatar;
+pub mod api;
 pub mod colors;
+pub mod components;
 pub mod config;
-pub mod http_client;
-pub mod message_pane;
-pub mod raw_structs;
-pub mod server_channel_drawer;
 pub mod services;
-pub mod sidebar;
-pub mod socket;
 pub mod stores;
 
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
+use crate::api::http_client::http_client;
+use crate::api::socket::Socket;
+use crate::components::{message_pane, server_channel_drawer, sidebar};
 use crate::config::TOKEN;
-use crate::http_client::http_client;
-use crate::socket::Socket;
-use crate::stores::store::Store;
+use crate::stores::app_state::Store;
 
 #[native_module("nerimity-client-rs/native")]
 fn native(registry: &mut Registry) {

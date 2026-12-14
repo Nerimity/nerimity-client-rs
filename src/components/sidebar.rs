@@ -2,9 +2,9 @@ use nsh_base::tooltip;
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
-use crate::avatar::avatar;
 use crate::colors;
-use crate::stores::store::Store;
+use crate::components::avatar::avatar;
+use crate::stores::app_state::Store;
 #[component]
 pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");

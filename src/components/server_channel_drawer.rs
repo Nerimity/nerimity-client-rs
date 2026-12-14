@@ -2,7 +2,7 @@ use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
 use crate::colors;
-use crate::stores::store::Store;
+use crate::stores::app_state::Store;
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");

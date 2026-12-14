@@ -1,30 +1,6 @@
 use nsh_core::element::{Signal, signal};
 
-use crate::{
-    raw_structs::{RawServer, RawUser},
-    stores::messages::User,
-};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Server {
-    pub id: String,
-    pub name: String,
-    pub avatar: Option<String>,
-    pub hex_color: String,
-    pub created_at: u64,
-}
-
-impl From<RawServer> for Server {
-    fn from(raw: RawServer) -> Self {
-        Self {
-            id: raw.id,
-            name: raw.name,
-            avatar: raw.avatar,
-            hex_color: raw.hex_color,
-            created_at: raw.created_at,
-        }
-    }
-}
+use crate::{api::api_types::RawUser, stores::messages::User};
 
 #[derive(Clone, Copy)]
 pub struct AccountStore {

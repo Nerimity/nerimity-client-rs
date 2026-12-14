@@ -4,7 +4,7 @@ use nsh_core::element::{Signal, signal};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
-    raw_structs::RawMessage,
+    api::api_types::RawMessage,
     services::message_service::{PostMessageOptions, get_messages, post_message},
     stores::account::AccountStore,
 };

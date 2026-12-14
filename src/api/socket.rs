@@ -6,8 +6,8 @@ use std::ops::ControlFlow;
 use tokio::sync::mpsc;
 
 use crate::{
-    raw_structs::{RawChannel, RawMessage, RawServer, RawUser},
-    stores::{channels::Channel, servers::Server, store::Store},
+    api::api_types::{RawChannel, RawMessage, RawServer, RawUser},
+    stores::{app_state::Store, channels::Channel, servers::Server},
 };
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
