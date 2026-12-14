@@ -2,9 +2,9 @@ use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
 use crate::stores::app_state::Store;
-use crate::stores::messages::{Message, MessageState, SendMessageOptions};
+use crate::stores::messages::SendMessageOptions;
 use crate::theme;
-use crate::ui::components::avatar::avatar;
+use crate::ui::components::message_item::message_item;
 
 #[component]
 pub fn MessagePane() -> impl IntoElement {
@@ -154,44 +154,4 @@ pub fn MessageList() -> impl IntoElement {
     .row_gap(px(4.0))
     .bg(theme::SIDEBAR_BG)
     .flex_1()
-}
-
-#[derive(Clone, PartialEq, Props)]
-struct MessageItemProps {
-    message: Prop<Message>,
-}
-#[component]
-fn MessageItem(props: MessageItemProps) -> impl IntoElement {
-    view()
-        .flex_1()
-        .w_full()
-        .px_1()
-        .flex_row()
-        .gap_2()
-        .child(
-            avatar()
-                .size_10()
-                .avatar(move || props.message.get().created_by.avatar)
-                .cdn_size(40),
-        )
-        .child(
-            view()
-                .flex_1()
-                .w_full()
-                .flex_col()
-                .child(text(move || props.message.get().created_by.username))
-                .child(text(move || {
-                    props.message.get().content.unwrap_or_default()
-                })),
-        )
-        .opacity(move || {
-            let state = props.message.get().local.map(|l| l.state);
-            let Some(state) = state else {
-                return 1.0;
-            };
-            match state {
-                MessageState::Sending => 0.5_f32,
-                _ => 1.0,
-            }
-        })
 }
