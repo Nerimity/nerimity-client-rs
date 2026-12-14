@@ -10,6 +10,7 @@ pub struct RawServer {
     pub avatar: Option<String>,
     pub hex_color: String,
     pub created_at: u64,
+    pub default_channel_id: String,
 }
 
 #[derive(Debug, Deserialize)]

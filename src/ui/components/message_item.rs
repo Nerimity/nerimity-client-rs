@@ -9,9 +9,21 @@ use crate::{
 #[derive(Clone, PartialEq, Props)]
 pub struct MessageItemProps {
     message: Prop<Message>,
+    prev_message: Prop<Option<Message>>,
 }
 #[component]
 pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
+    let should_group = computed(move || {
+        let message = props.message.get();
+        let prev_message = props.prev_message.get();
+        match prev_message {
+            Some(prev_message) => {
+                return true;
+            }
+            None => false,
+        }
+    });
+
     view()
         .flex_1()
         .w_full()

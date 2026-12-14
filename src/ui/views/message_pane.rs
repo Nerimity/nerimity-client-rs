@@ -136,7 +136,16 @@ pub fn MessageList() -> impl IntoElement {
     list(
         move || messages.with(Vec::len),
         move |at| {
-            message_item().message(move || messages.with(|messages| messages[at.index()].clone()))
+            message_item()
+                .message(move || messages.with(|messages| messages[at.index()].clone()))
+                .prev_message(move || {
+                    let index = at.index();
+                    messages.with(|messages| {
+                        index
+                            .checked_sub(1)
+                            .and_then(|previous_index| messages.get(previous_index).cloned())
+                    })
+                })
         },
     )
     .flex_1()

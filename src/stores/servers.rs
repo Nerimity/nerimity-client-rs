@@ -1,16 +1,17 @@
 use std::collections::HashMap;
 
-use nsh_core::element::{Signal, signal};
+use nsh_core::element::{JsObject, Signal, signal};
 
 use crate::api::api_types::RawServer;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
 pub struct Server {
     pub id: String,
     pub name: String,
     pub avatar: Option<String>,
     pub hex_color: String,
     pub created_at: u64,
+    pub default_channel_id: String,
 }
 
 impl From<RawServer> for Server {
@@ -21,6 +22,7 @@ impl From<RawServer> for Server {
             avatar: raw.avatar,
             hex_color: raw.hex_color,
             created_at: raw.created_at,
+            default_channel_id: raw.default_channel_id,
         }
     }
 }
