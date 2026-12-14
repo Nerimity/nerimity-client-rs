@@ -6,10 +6,7 @@ pub async fn get_messages(channel_id: &str) -> Result<Vec<RawMessage>, String> {
     let url = format!("https://nerimity.com/api/channels/{channel_id}/messages?limit=50");
 
     let response = match http_client().get(url).await {
-        Ok(response) => {
-            println!("Received response: {response}");
-            response
-        }
+        Ok(response) => response,
         Err(error) => {
             eprintln!("Failed to get messages: {error}");
             return Err(error);

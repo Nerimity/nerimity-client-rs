@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use nsh_core::element::{Signal, signal};
 use web_time::{SystemTime, UNIX_EPOCH};
@@ -41,7 +42,7 @@ pub struct Message {
 
 #[derive(Clone, Copy)]
 pub struct MessagesStore {
-    by_channel_id: Signal<HashMap<String, Vec<Message>>>,
+    by_channel_id: Signal<HashMap<String, Arc<Vec<Message>>>>,
 }
 
 pub struct SendMessageOptions {
@@ -55,13 +56,18 @@ impl MessagesStore {
         }
     }
 
-    pub fn by_id(&self, channel_id: String) -> Option<Vec<Message>> {
+    pub fn by_id(&self, channel_id: String) -> Option<Arc<Vec<Message>>> {
         self.by_channel_id
             .with(|messages| messages.get(&channel_id).cloned())
     }
 
+    pub fn contains_channel(&self, channel_id: &str) -> bool {
+        self.by_channel_id
+            .with(|messages| messages.contains_key(channel_id))
+    }
+
     pub fn fetch_and_store_messages(&self, channel_id: String) {
-        if self.by_id(channel_id.clone()).is_some() {
+        if self.contains_channel(&channel_id) {
             return;
         }
         nsh_core::element::Owner::detached().run(|| {
@@ -79,18 +85,19 @@ impl MessagesStore {
         self.by_channel_id.update(|messages| {
             messages.insert(
                 channel_id,
-                new_messages
-                    .into_iter()
-                    .map(Message::from)
-                    .collect::<Vec<Message>>(),
+                Arc::new(
+                    new_messages
+                        .into_iter()
+                        .map(Message::from)
+                        .collect::<Vec<Message>>(),
+                ),
             );
         });
     }
     pub fn insert(&self, channel_id: &str, new_message: Message) {
         self.by_channel_id.update(|messages| {
-            let channel_messages = messages.get_mut(channel_id);
-            if let Some(channel_messages) = channel_messages {
-                channel_messages.push(new_message);
+            if let Some(channel_messages) = messages.get_mut(channel_id) {
+                Arc::make_mut(channel_messages).push(new_message);
             }
         });
     }
@@ -138,10 +145,11 @@ impl MessagesStore {
                     Ok(sent_message) => {
                         message_store.by_channel_id.update(|channels| {
                             if let Some(messages) = channels.get_mut(&sent_message.channel_id) {
-                                if let Some(index) =
-                                    messages.iter().position(|message| message.id == message_id)
+                                if let Some(index) = Arc::make_mut(messages)
+                                    .iter()
+                                    .position(|message| message.id == message_id)
                                 {
-                                    messages[index] = sent_message.into();
+                                    Arc::make_mut(messages)[index] = sent_message.into();
                                 }
                             }
                         });

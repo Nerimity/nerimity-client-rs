@@ -3,7 +3,7 @@ use nsh_core::prelude::*;
 
 use crate::{
     stores::messages::{Message, MessageState},
-    ui::components::avatar::avatar,
+    ui::components::{avatar::avatar, markup::markup},
 };
 
 #[derive(Clone, PartialEq, Props)]
@@ -13,38 +13,66 @@ pub struct MessageItemProps {
 }
 #[component]
 pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
+    let hovered = signal(false);
     let should_group = computed(move || {
         let message = props.message.get();
         let prev_message = props.prev_message.get();
         match prev_message {
             Some(prev_message) => {
-                return true;
+                if prev_message.created_by.id == message.created_by.id {
+                    return true;
+                }
+                return false;
             }
             None => false,
         }
     });
 
     view()
-        .flex_1()
         .w_full()
         .px_1()
         .flex_row()
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
         .gap_2()
+        .mt(move || {
+            if should_group.get() {
+                px(0.0)
+            } else {
+                px(12.0)
+            }
+        })
+        .bg(move || if hovered.get() { rgb(0xff0000) } else { rgb(0) })
         .child(
-            avatar()
-                .size_10()
-                .avatar(move || props.message.get().created_by.avatar)
-                .cdn_size(40),
+            when(
+                move || !should_group.get(),
+                move || {
+                    avatar()
+                        .size_10()
+                        .avatar(move || props.message.get().created_by.avatar)
+                        .cdn_size(40)
+                },
+            )
+            .otherwise(|| view().w_10()),
         )
         .child(
             view()
                 .flex_1()
                 .w_full()
                 .flex_col()
-                .child(text(move || props.message.get().created_by.username))
-                .child(text(move || {
-                    props.message.get().content.unwrap_or_default()
-                })),
+                .child(when(
+                    move || !should_group.get(),
+                    move || {
+                        text(move || props.message.get().created_by.username)
+                            .font_weight(FontWeight::MEDIUM)
+                    },
+                ))
+                .child(
+                    markup()
+                        .content(move || props.message.get().content.unwrap_or_default())
+                        .text_sm()
+                        .opacity(0.8),
+                ),
         )
         .opacity(move || {
             let state = props.message.get().local.map(|l| l.state);

@@ -1964,6 +1964,7 @@ version = "0.1.0"
 dependencies = [
  "env_logger",
  "ewebsock",
+ "fancy-regex",
  "nsh-base",
  "nsh-core",
  "nsh-platform-linux",

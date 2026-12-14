@@ -106,7 +106,7 @@ pub fn MessageLogs() -> impl IntoElement {
     let selected_channel_id = channels.selected_id();
 
     dynamic(move || {
-        let channel_id = selected_channel_id.get();
+        selected_channel_id.get();
         message_list()
     })
 }
@@ -115,7 +115,6 @@ pub fn MessageLogs() -> impl IntoElement {
 pub fn MessageList() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let channels = store.channels;
-    let servers = store.servers;
     let messages = store.messages;
 
     let selected_channel_id = channels.selected_id();
@@ -134,10 +133,12 @@ pub fn MessageList() -> impl IntoElement {
     });
 
     list(
-        move || messages.with(Vec::len),
+        move || messages.with(|items| items.len()),
         move |at| {
             message_item()
-                .message(move || messages.with(|messages| messages[at.index()].clone()))
+                .message(move || {
+                    messages.with(|messages| messages.get(at.index()).cloned().unwrap_or_default())
+                })
                 .prev_message(move || {
                     let index = at.index();
                     messages.with(|messages| {
@@ -153,14 +154,12 @@ pub fn MessageList() -> impl IntoElement {
         messages.with(|items| {
             items
                 .iter()
-                .enumerate()
-                .map(|(_, m)| m.id.clone())
+                .map(|message| message.id.clone())
                 .collect::<Vec<_>>()
         })
     })
     .alignment(ListAlignment::Bottom)
     .follow_end(px(40.0))
-    .row_gap(px(4.0))
     .bg(theme::SIDEBAR_BG)
     .flex_1()
 }

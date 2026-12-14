@@ -17,6 +17,7 @@ rust-zstd = "=0.4.1"
 serde = { version = "1.0.230", features = ["derive"] }
 url = "2.5.9"
 web-time = "1.1.0"
+fancy-regex = "0.16.2"
 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
