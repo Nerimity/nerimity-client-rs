@@ -2,15 +2,15 @@ use nsh_base::tooltip;
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
-use crate::colors;
-use crate::components::avatar::avatar;
 use crate::stores::app_state::Store;
+use crate::theme;
+use crate::ui::components::avatar::avatar;
 #[component]
 pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let servers = store.servers.by_id();
 
-    scroll().bg(colors::SIDEBAR_BG).w_14().child(
+    scroll().bg(theme::SIDEBAR_BG).w_14().child(
         view()
             .gap_1()
             .w_full()

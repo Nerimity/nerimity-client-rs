@@ -1,10 +1,10 @@
 use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
-use crate::colors;
-use crate::components::avatar::avatar;
 use crate::stores::app_state::Store;
 use crate::stores::messages::{Message, MessageState, SendMessageOptions};
+use crate::theme;
+use crate::ui::components::avatar::avatar;
 
 #[component]
 pub fn MessagePane() -> impl IntoElement {
@@ -92,7 +92,7 @@ fn CustomInput(props: CustomInputProps, cx: Scope<InputEvent>) -> impl IntoEleme
         .border_color(rgb(0x333333))
         .border_b_color(move || {
             if focused.get() {
-                colors::PRIMARY
+                theme::PRIMARY
             } else {
                 rgb(0x333333)
             }
@@ -152,7 +152,7 @@ pub fn MessageList() -> impl IntoElement {
     .alignment(ListAlignment::Bottom)
     .follow_end(px(40.0))
     .row_gap(px(4.0))
-    .bg(colors::SIDEBAR_BG)
+    .bg(theme::SIDEBAR_BG)
     .flex_1()
 }
 

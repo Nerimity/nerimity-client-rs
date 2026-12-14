@@ -1,8 +1,8 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
-use crate::colors;
 use crate::stores::app_state::Store;
+use crate::theme;
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
@@ -10,7 +10,7 @@ pub fn ServerChannelDrawer() -> impl IntoElement {
     let servers = store.servers;
 
     scroll()
-        .bg(colors::DRAWER_BG)
+        .bg(theme::DRAWER_BG)
         .w_48()
         .child(view().gap_1().w_full().flex_col().child(each(
             move || {
