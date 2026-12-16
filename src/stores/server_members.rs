@@ -13,6 +13,7 @@ pub struct ServerMember {
     pub nickname: Option<String>,
     pub server_id: Option<String>,
     pub user_id: String,
+    pub role_ids: Vec<String>,
 }
 
 impl ServerMember {
@@ -31,6 +32,7 @@ impl From<RawServerMember> for ServerMember {
             nickname: raw.nickname,
             server_id: raw.server_id,
             user_id: raw.user.id,
+            role_ids: raw.role_ids,
         }
     }
 }

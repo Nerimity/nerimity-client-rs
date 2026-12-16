@@ -58,6 +58,7 @@ pub fn MessageItem(props: MessageItemProps) -> impl IntoElement {
                     avatar()
                         .size_10()
                         .avatar(move || props.message.get().created_by.avatar)
+                        .hex_color(move || props.message.get().created_by.hex_color)
                         .hovered(move || hovered.get())
                         .cdn_size(40)
                 },

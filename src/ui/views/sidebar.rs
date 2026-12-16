@@ -60,6 +60,7 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
         .child(
             avatar()
                 .avatar(server.avatar)
+                .hex_color(server.hex_color)
                 .cdn_size(50)
                 .hovered(hovered)
                 .size_10(),

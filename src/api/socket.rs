@@ -8,7 +8,9 @@ use tokio::sync::mpsc;
 use nsh_core::prelude::*;
 
 use crate::{
-    api::api_types::{RawChannel, RawMessage, RawServer, RawServerMember, RawUser},
+    api::api_types::{
+        RawChannel, RawMessage, RawServer, RawServerMember, RawServerRole, RawUser, RawUserPresence,
+    },
     stores::app_state::AppState,
 };
 
@@ -16,6 +18,7 @@ const SOCKET_QUEUE_CAPACITY: usize = 128;
 
 enum OutgoingCmd {
     SendText(String),
+    Emit(&'static str, Value),
     Close,
 }
 
@@ -50,6 +53,8 @@ pub struct AuthPayload {
     pub channels: Vec<RawChannel>,
     pub user: RawUser,
     pub server_members: Vec<RawServerMember>,
+    pub server_roles: Vec<RawServerRole>,
+    pub presences: Vec<RawUserPresence>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -59,12 +64,26 @@ struct MessageCreatedPayload {
     socket_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ServerMembersFetchedPayload {
+    server_id: String,
+    members: Vec<RawServerMember>,
+}
+
 impl Socket {
     pub fn new() -> Self {
         Self {
             token: None,
             cmd_tx: None,
         }
+    }
+
+    pub fn request_server_members(&self, server_id: &str) -> Result<(), SocketCommandError> {
+        self.try_send_command(OutgoingCmd::Emit(
+            "user:request_server_members",
+            json!({ "serverId": server_id }),
+        ))
     }
 
     fn handle_message_created(store: &AppState, payload: String) {
@@ -83,6 +102,23 @@ impl Socket {
             Err(error) => eprintln!("Could not parse message payload: {error}"),
         }
     }
+    fn handle_server_members_fetched(store: &AppState, payload: String) {
+        match serde_json::from_str::<ServerMembersFetchedPayload>(&payload) {
+            Ok(payload) => {
+                batch(|| {
+                    for member in payload.members {
+                        store.server_members.insert(member, store);
+                    }
+                    store.servers.by_id().update(|servers| {
+                        if let Some(server) = servers.get_mut(&payload.server_id) {
+                            server.lazy = false;
+                        }
+                    });
+                });
+            }
+            Err(error) => eprintln!("Could not parse authenticated payload: {error}"),
+        }
+    }
 
     fn handle_user_authenticated(store: &AppState, payload: String) {
         match serde_json::from_str::<AuthPayload>(&payload) {
@@ -94,8 +130,14 @@ impl Socket {
                     for channel in payload.channels.into_iter() {
                         store.channels.insert(channel.into());
                     }
+                    for role in payload.server_roles.into_iter() {
+                        store.server_roles.insert(role.into());
+                    }
                     for member in payload.server_members.into_iter() {
                         store.server_members.insert(member, store);
+                    }
+                    for presence in payload.presences.into_iter() {
+                        store.user_presences.insert(presence.into());
                     }
 
                     store.account.set_user(payload.user);
@@ -133,7 +175,10 @@ impl Socket {
                     "message:created" => {
                         Socket::handle_message_created(&event_store, payload);
                     }
-                    _ => println!("Unhandled Payload: {event} {payload}"),
+                    "server:members_fetched" => {
+                        Socket::handle_server_members_fetched(&event_store, payload);
+                    }
+                    _ => println!("Unhandled Payload: {event}"),
                 }
             }
         });
@@ -291,6 +336,9 @@ async fn run_client(
                     OutgoingCmd::SendText(msg) => {
                         ws.send(WsMessage::Text(msg));
                     }
+                    OutgoingCmd::Emit(event, payload) => {
+                        emit(&mut ws, event, payload)?;
+                    },
                     OutgoingCmd::Close => {
                         ws.close();
                         break;

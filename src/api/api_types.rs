@@ -11,6 +11,8 @@ pub struct RawServer {
     pub hex_color: String,
     pub created_at: u64,
     pub default_channel_id: String,
+    pub default_role_id: String,
+    pub created_by_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,6 +30,7 @@ pub struct RawServerMember {
     pub nickname: Option<String>,
     pub server_id: Option<String>,
     pub user: RawUser,
+    pub role_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -59,4 +62,36 @@ impl From<RawMessage> for Message {
             local: None,
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawServerRole {
+    pub id: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub order: i32,
+    pub hex_color: Option<String>,
+    pub font: Option<i32>,
+    pub created_by_id: String,
+    pub permissions: i32,
+    pub server_id: String,
+    pub hide_role: bool,
+    pub bot_role: Option<bool>,
+    pub apply_on_join: Option<bool>,
+}
+
+// #[derive(Debug, Deserialize, Clone)]
+// pub enum UserPresenceStatus {
+//     Offline,
+//     Online,
+//     LookingToPlay,
+//     AwayFromKeyboard,
+//     DoNotDisturb,
+// }
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawUserPresence {
+    pub user_id: String,
+    pub status: i32,
 }

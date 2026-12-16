@@ -35,6 +35,25 @@ pub fn App() -> impl IntoElement {
     client.set_token(TOKEN.to_string());
     socket.connect(TOKEN.to_string(), store);
 
+    let lazy_server = computed(move || {
+        let id = store.servers.selected_id().get()?;
+        store.servers.by_id().with(|servers| {
+            servers
+                .get(&id)
+                .filter(|server| server.lazy)
+                .map(|server| (server.id.clone(), server.name.clone()))
+        })
+    });
+
+    effect(move || {
+        let Some((id, name)) = lazy_server.get() else {
+            return;
+        };
+        println!("fetching members from server {name}");
+        if let Err(error) = socket.request_server_members(&id) {
+            eprintln!("Could not request server members: {error}");
+        }
+    });
     let content = move || {
         view()
             .text_color(theme::TEXT_COLOR)

@@ -12,6 +12,10 @@ pub struct Server {
     pub hex_color: String,
     pub created_at: u64,
     pub default_channel_id: String,
+    pub default_role_id: String,
+    pub created_by_id: String,
+
+    pub lazy: bool,
 }
 
 impl From<RawServer> for Server {
@@ -23,6 +27,10 @@ impl From<RawServer> for Server {
             hex_color: raw.hex_color,
             created_at: raw.created_at,
             default_channel_id: raw.default_channel_id,
+            default_role_id: raw.default_role_id,
+            created_by_id: raw.created_by_id,
+
+            lazy: true,
         }
     }
 }
