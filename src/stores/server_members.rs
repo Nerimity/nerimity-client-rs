@@ -1,0 +1,73 @@
+use std::collections::HashMap;
+
+use nsh_core::element::{JsObject, Signal, signal};
+
+use crate::{
+    api::api_types::RawServerMember,
+    stores::{app_state::AppState, users::User},
+};
+
+#[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
+pub struct ServerMember {
+    pub id: String,
+    pub nickname: Option<String>,
+    pub server_id: Option<String>,
+    pub user_id: String,
+}
+
+impl ServerMember {
+    pub fn user(&self, store: AppState) -> Option<User> {
+        store
+            .users
+            .by_id()
+            .with(|users| users.get(&self.user_id).cloned())
+    }
+}
+
+impl From<RawServerMember> for ServerMember {
+    fn from(raw: RawServerMember) -> Self {
+        Self {
+            id: raw.id,
+            nickname: raw.nickname,
+            server_id: raw.server_id,
+            user_id: raw.user.id,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct ServerMemberStore {
+    by_server_id: Signal<HashMap<String, HashMap<String, ServerMember>>>,
+}
+
+impl ServerMemberStore {
+    pub fn new() -> Self {
+        Self {
+            by_server_id: signal(HashMap::new()),
+        }
+    }
+
+    pub fn by_server_id(&self) -> Signal<HashMap<String, HashMap<String, ServerMember>>> {
+        self.by_server_id
+    }
+    pub fn server_members_vec(&self, server_id: &str) -> Vec<ServerMember> {
+        self.by_server_id.with(|servers| {
+            servers
+                .get(server_id)
+                .map(|members| members.values().cloned().collect())
+                .unwrap_or_default()
+        })
+    }
+
+    pub fn insert(&self, raw: RawServerMember, store: &AppState) {
+        store.users.insert(raw.user.clone().into());
+        self.by_server_id.update(|servers| {
+            if let Some(server_id) = raw.server_id.clone() {
+                servers
+                    .entry(server_id)
+                    .or_default()
+                    .insert(raw.user.id.clone(), raw.into());
+            }
+        });
+    }
+}

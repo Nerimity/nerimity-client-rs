@@ -5,9 +5,11 @@ use serde_json::{Value, json};
 use std::ops::ControlFlow;
 use tokio::sync::mpsc;
 
+use nsh_core::prelude::*;
+
 use crate::{
-    api::api_types::{RawChannel, RawMessage, RawServer, RawUser},
-    stores::{app_state::Store, channels::Channel, servers::Server},
+    api::api_types::{RawChannel, RawMessage, RawServer, RawServerMember, RawUser},
+    stores::app_state::AppState,
 };
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
@@ -47,6 +49,7 @@ pub struct AuthPayload {
     pub servers: Vec<RawServer>,
     pub channels: Vec<RawChannel>,
     pub user: RawUser,
+    pub server_members: Vec<RawServerMember>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,7 +67,7 @@ impl Socket {
         }
     }
 
-    fn handle_message_created(store: &Store, payload: String) {
+    fn handle_message_created(store: &AppState, payload: String) {
         match serde_json::from_str::<MessageCreatedPayload>(&payload) {
             Ok(payload) => {
                 if let Some(socket_id) = payload.socket_id {
@@ -81,17 +84,22 @@ impl Socket {
         }
     }
 
-    fn handle_user_authenticated(store: &Store, payload: String) {
+    fn handle_user_authenticated(store: &AppState, payload: String) {
         match serde_json::from_str::<AuthPayload>(&payload) {
             Ok(payload) => {
-                for server in payload.servers.into_iter().map(Server::from) {
-                    store.servers.insert(server);
-                }
-                for channel in payload.channels.into_iter().map(Channel::from) {
-                    store.channels.insert(channel);
-                }
+                batch(|| {
+                    for server in payload.servers.into_iter() {
+                        store.servers.insert(server.into());
+                    }
+                    for channel in payload.channels.into_iter() {
+                        store.channels.insert(channel.into());
+                    }
+                    for member in payload.server_members.into_iter() {
+                        store.server_members.insert(member, store);
+                    }
 
-                store.account.set_user(payload.user);
+                    store.account.set_user(payload.user);
+                });
 
                 println!("Authenticated!");
             }
@@ -99,7 +107,7 @@ impl Socket {
         }
     }
 
-    pub fn connect(&mut self, token: String, store: Store) {
+    pub fn connect(&mut self, token: String, store: AppState) {
         self.token = Some(token.clone());
         let (cmd_tx, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
         self.cmd_tx = Some(cmd_tx);

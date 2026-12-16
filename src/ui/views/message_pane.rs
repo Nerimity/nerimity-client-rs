@@ -1,7 +1,7 @@
 use nsh_core::element::{IntoElement, ParentElement, component, input, view};
 use nsh_core::prelude::*;
 
-use crate::stores::app_state::Store;
+use crate::stores::app_state::AppState;
 use crate::stores::messages::SendMessageOptions;
 use crate::theme;
 use crate::ui::components::message_item::message_item;
@@ -13,7 +13,7 @@ pub fn MessagePane() -> impl IntoElement {
 
 #[component]
 pub fn ChatBar() -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
+    let store = use_context::<AppState>().expect("Store context missing");
     let channels = store.channels;
     let messages = store.messages;
     let account = store.account;
@@ -101,7 +101,7 @@ fn CustomInput(props: CustomInputProps, cx: Scope<InputEvent>) -> impl IntoEleme
 
 #[component]
 pub fn MessageLogs() -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
+    let store = use_context::<AppState>().expect("Store context missing");
     let channels = store.channels;
     let selected_channel_id = channels.selected_id();
 
@@ -113,7 +113,7 @@ pub fn MessageLogs() -> impl IntoElement {
 
 #[component]
 pub fn MessageList() -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
+    let store = use_context::<AppState>().expect("Store context missing");
     let channels = store.channels;
     let messages = store.messages;
 

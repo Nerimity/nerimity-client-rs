@@ -7,16 +7,9 @@ use web_time::{SystemTime, UNIX_EPOCH};
 use crate::{
     api::api_types::RawMessage,
     services::message_service::{PostMessageOptions, get_messages, post_message},
-    stores::account::AccountStore,
+    stores::{account::AccountStore, users::User},
 };
 
-#[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
-pub struct User {
-    pub id: String,
-    pub username: String,
-    pub avatar: Option<String>,
-    pub hex_color: String,
-}
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::PropEnum)]
 
 pub enum MessageState {

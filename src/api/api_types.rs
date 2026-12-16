@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::stores::messages::{Message, User};
+use crate::stores::messages::Message;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +21,15 @@ pub struct RawChannel {
     pub server_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawServerMember {
+    pub id: String,
+    pub nickname: Option<String>,
+    pub server_id: Option<String>,
+    pub user: RawUser,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RawUser {
@@ -28,17 +37,6 @@ pub struct RawUser {
     pub username: String,
     pub avatar: Option<String>,
     pub hex_color: String,
-}
-
-impl From<RawUser> for User {
-    fn from(raw: RawUser) -> Self {
-        Self {
-            id: raw.id,
-            username: raw.username,
-            avatar: raw.avatar,
-            hex_color: raw.hex_color,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]

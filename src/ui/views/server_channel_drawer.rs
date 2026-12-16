@@ -1,12 +1,12 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
-use crate::stores::app_state::Store;
+use crate::stores::app_state::AppState;
 use crate::theme;
 use crate::ui::components::basic_item::basic_item;
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
+    let store = use_context::<AppState>().expect("Store context missing");
     let channels = store.channels;
     let servers = store.servers;
 
@@ -37,7 +37,7 @@ struct ChannelItemProps {
 }
 #[component]
 fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
-    let store: Store = use_context::<Store>().expect("Store context missing");
+    let store: AppState = use_context::<AppState>().expect("Store context missing");
 
     let selected_id = store.channels.selected_id();
     let channel_id = props.id.clone();
@@ -46,7 +46,6 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     basic_item()
         .px_1()
         .py_1()
-        .flex_1()
         .selected(move || selected_id.get().as_deref() == Some(channel_id.as_str()))
         .on_press(move || selected_id.set(Some(press_id.clone())))
         .child(text(props.name))

@@ -1,6 +1,6 @@
 use nsh_core::element::{Signal, signal};
 
-use crate::{api::api_types::RawUser, stores::messages::User};
+use crate::{api::api_types::RawUser, stores::users::User};
 
 #[derive(Clone, Copy)]
 pub struct AccountStore {
