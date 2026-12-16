@@ -15,12 +15,22 @@ pub struct RawServer {
     pub created_by_id: String,
 }
 
+
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawChannelPermission {
+    pub role_id: String,
+    pub permissions: i32,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RawChannel {
     pub id: String,
     pub name: Option<String>,
     pub server_id: Option<String>,
+    pub permissions: Option<Vec<RawChannelPermission>>,
 }
 
 #[derive(Debug, Deserialize)]

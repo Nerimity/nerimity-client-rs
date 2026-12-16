@@ -2,13 +2,14 @@ use std::collections::HashMap;
 
 use nsh_core::element::{Signal, signal};
 
-use crate::api::api_types::RawChannel;
+use crate::api::api_types::{RawChannel, RawChannelPermission};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Channel {
     pub id: String,
     pub name: Option<String>,
     pub server_id: Option<String>,
+    pub permissions: Option<Vec<RawChannelPermission>>,
 }
 
 impl From<RawChannel> for Channel {
@@ -17,6 +18,7 @@ impl From<RawChannel> for Channel {
             id: raw.id,
             name: raw.name,
             server_id: raw.server_id,
+            permissions: raw.permissions,
         }
     }
 }
