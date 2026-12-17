@@ -8,65 +8,45 @@ pub mod utils;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
-use crate::api::http_client::http_client;
-use crate::api::socket::Socket;
-use crate::config::TOKEN;
-use crate::stores::app_state::AppState;
 use crate::ui::theme;
-use crate::ui::views::message_pane::message_pane;
-use crate::ui::views::server_channel_drawer::server_channel_drawer;
-use crate::ui::views::server_right_drawer::server_right_drawer;
-use crate::ui::views::sidebar::sidebar;
+use crate::ui::views::app_page::app_page;
+use crate::ui::views::login_page::login_page;
+use crate::utils::router::SpaRouter;
 
 #[native_module("nerimity-client-rs/native")]
 fn native(registry: &mut Registry) {
     registry.register::<App>();
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Page {
+    LoginPage,
+    AppPage,
+}
+
+pub type Router = SpaRouter<Page>;
+
 #[component]
 pub fn App() -> impl IntoElement {
-    let store = AppState::new();
+    let router = SpaRouter::new().expect("could not initialize router");
 
-    let channels = store.channels;
+    router
+        .add_route("/", Page::LoginPage)
+        .expect("invalid route");
+    router
+        .add_route("/app", Page::AppPage)
+        .expect("invalid route");
+    router
+        .add_route("/app/{*rest}", Page::AppPage)
+        .expect("invalid route");
 
-    provide_context(store.clone());
-    let mut socket = Socket::new();
-    let client = http_client();
-    client.set_token(TOKEN.to_string());
-    socket.connect(TOKEN.to_string(), store);
-
-    let lazy_server = computed(move || {
-        let id = store.servers.selected_id().get()?;
-        store.servers.by_id().with(|servers| {
-            servers
-                .get(&id)
-                .filter(|server| server.lazy)
-                .map(|server| (server.id.clone(), server.name.clone()))
-        })
-    });
-
-    effect(move || {
-        let Some((id, name)) = lazy_server.get() else {
-            return;
-        };
-        println!("fetching members from server {name}");
-        if let Err(error) = socket.request_server_members(&id) {
-            eprintln!("Could not request server members: {error}");
-        }
-    });
+    provide_context(router.clone());
+    
     let content = move || {
         view()
-            .text_color(theme::TEXT_COLOR)
-            .flex_1()
-            .bg(theme::BACKGROUND)
-            .flex_row()
-            .child(sidebar())
-            .child(server_channel_drawer())
-            .child(when(
-                move || channels.selected_id().get().is_some(),
-                || message_pane(),
-            ))
-            .child(server_right_drawer())
+        .flex_1()
+            .child(when(router.route_is(Page::AppPage), || app_page()))
+            .child(when(router.route_is(Page::LoginPage), || login_page()))
     };
     app_window().id("main").content(content)
 }

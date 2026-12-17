@@ -1,6 +1,6 @@
 {
   "name": "nerimity-client-rs",
-  "id": "com.example.nerimityclientrs",
+  "id": "com.nerimity.client.rs",
   "version": "1.0.0",
   "build": 1,
   "rust": ".",

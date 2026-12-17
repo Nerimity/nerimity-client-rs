@@ -1915,6 +1915,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "matchit"
+version = "0.8.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f926ade0c4e170215ae43342bf13b9310a437609c81f29f86c5df6657582ef9"
+
+[[package]]
 name = "maybe-owned"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2020,6 +2026,7 @@ dependencies = [
  "ewebsock",
  "fancy-regex",
  "jiff 0.2.46",
+ "matchit",
  "nsh-base",
  "nsh-core",
  "nsh-platform-linux",
@@ -2032,6 +2039,8 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "wasm-bindgen",
+ "web-sys",
  "web-time",
 ]
 
