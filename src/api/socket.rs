@@ -11,7 +11,7 @@ use crate::{
     api::api_types::{
         RawChannel, RawMessage, RawServer, RawServerMember, RawServerRole, RawUser, RawUserPresence,
     },
-    stores::app_state::AppState,
+    stores::store::Store,
 };
 
 const SOCKET_QUEUE_CAPACITY: usize = 128;
@@ -86,7 +86,7 @@ impl Socket {
         ))
     }
 
-    fn handle_message_created(store: &AppState, payload: String) {
+    fn handle_message_created(store: &Store, payload: String) {
         match serde_json::from_str::<MessageCreatedPayload>(&payload) {
             Ok(payload) => {
                 if let Some(socket_id) = payload.socket_id {
@@ -102,7 +102,7 @@ impl Socket {
             Err(error) => eprintln!("Could not parse message payload: {error}"),
         }
     }
-    fn handle_server_members_fetched(store: &AppState, payload: String) {
+    fn handle_server_members_fetched(store: &Store, payload: String) {
         match serde_json::from_str::<ServerMembersFetchedPayload>(&payload) {
             Ok(payload) => {
                 batch(|| {
@@ -120,7 +120,7 @@ impl Socket {
         }
     }
 
-    fn handle_user_authenticated(store: &AppState, payload: String) {
+    fn handle_user_authenticated(store: &Store, payload: String) {
         match serde_json::from_str::<AuthPayload>(&payload) {
             Ok(payload) => {
                 batch(|| {
@@ -149,7 +149,7 @@ impl Socket {
         }
     }
 
-    pub fn connect(&mut self, token: String, store: AppState) {
+    pub fn connect(&mut self, token: String, store: Store) {
         self.token = Some(token.clone());
         let (cmd_tx, cmd_rx) = mpsc::channel::<OutgoingCmd>(SOCKET_QUEUE_CAPACITY);
         self.cmd_tx = Some(cmd_tx);

@@ -3,15 +3,16 @@ use std::collections::{HashMap, HashSet};
 use nsh_core::element::{IntoElement, ParentElement, component};
 use nsh_core::prelude::*;
 
-use crate::stores::app_state::AppState;
 use crate::stores::channels::Channel;
 use crate::stores::server_members::ServerMember;
 use crate::stores::server_roles::ServerRole;
 use crate::stores::servers::Server;
+use crate::stores::store::Store;
 use crate::stores::user_presences::UserPresence;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
+use crate::ui::hooks::current_server::CurrentServerHook;
 
 #[derive(Clone, PartialEq)]
 enum DrawerRow {
@@ -69,7 +70,7 @@ fn prepare_server(
     roles: HashMap<String, ServerRole>,
     members: Vec<ServerMember>,
     presences: &HashMap<String, UserPresence>,
-    store: AppState,
+    store: Store,
 ) -> PreparedServer {
     let mut ordered_roles: Vec<ServerRole> = roles
         .values()
@@ -245,11 +246,12 @@ fn render_drawer_row(row: DrawerRow) -> AnyElement {
 
 #[component]
 pub fn ServerRightDrawer() -> impl IntoElement {
-    let store = use_context::<AppState>().expect("Store context missing");
+    let store = use_context::<Store>().expect("Store context missing");
+    let current_server =
+        use_context::<CurrentServerHook>().expect("Current server hook context missing");
     let servers_store = store.servers;
     let channels_store = store.channels;
     let members_store = store.server_members;
-    let roles_store = store.server_roles;
     let presences_store = store.user_presences;
 
     let selected_server_id = servers_store.selected_id();
@@ -268,9 +270,12 @@ pub fn ServerRightDrawer() -> impl IntoElement {
         };
 
         let members = members_store.server_members_vec(&server_id);
-        let roles = roles_store
-            .by_server_id()
-            .with(|all_roles| all_roles.get(&server_id).cloned().unwrap_or_default());
+        let roles = current_server
+            .sorted_roles()
+            .get()
+            .into_iter()
+            .map(|role| (role.id.clone(), role))
+            .collect();
 
         Some(
             presences_store
@@ -327,7 +332,7 @@ struct MemberItemProps {
 }
 #[component]
 fn MemberItem(props: MemberItemProps) -> impl IntoElement {
-    let store = use_context::<AppState>().expect("Store context missing");
+    let store = use_context::<Store>().expect("Store context missing");
 
     basic_item()
         .px_1()

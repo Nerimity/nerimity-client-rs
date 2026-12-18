@@ -7,7 +7,7 @@ use crate::stores::{
 use super::servers::ServersStore;
 
 #[derive(Clone, Copy)]
-pub struct AppState {
+pub struct Store {
     pub servers: ServersStore,
     pub server_members: ServerMemberStore,
     pub server_roles: ServerRoleStore,
@@ -18,7 +18,7 @@ pub struct AppState {
     pub user_presences: UserPresenceStore,
 }
 
-impl AppState {
+impl Store {
     pub fn new() -> Self {
         Self {
             servers: ServersStore::new(),

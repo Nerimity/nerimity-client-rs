@@ -2,14 +2,14 @@ use nsh_base::tooltip;
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
-use crate::stores::app_state::AppState;
 use crate::stores::servers::Server;
+use crate::stores::store::Store;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
 #[component]
 pub fn Sidebar() -> impl IntoElement {
-    let store = use_context::<AppState>().expect("Store context missing");
+    let store = use_context::<Store>().expect("Store context missing");
     let servers = store.servers.by_id();
 
     scroll().bg(theme::SIDEBAR_BG).w_14().child(
@@ -36,7 +36,7 @@ struct ServerItemProps {
 }
 #[component]
 fn ServerItem(props: ServerItemProps) -> impl IntoElement {
-    let store: AppState = use_context::<AppState>().expect("Store context missing");
+    let store: Store = use_context::<Store>().expect("Store context missing");
 
     let server = props.server.get();
 

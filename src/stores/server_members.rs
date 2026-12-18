@@ -4,7 +4,7 @@ use nsh_core::element::{JsObject, Signal, signal};
 
 use crate::{
     api::api_types::RawServerMember,
-    stores::{app_state::AppState, users::User},
+    stores::{store::Store, users::User},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
@@ -17,7 +17,7 @@ pub struct ServerMember {
 }
 
 impl ServerMember {
-    pub fn user(&self, store: AppState) -> Option<User> {
+    pub fn user(&self, store: Store) -> Option<User> {
         store
             .users
             .by_id()
@@ -61,7 +61,7 @@ impl ServerMemberStore {
         })
     }
 
-    pub fn insert(&self, raw: RawServerMember, store: &AppState) {
+    pub fn insert(&self, raw: RawServerMember, store: &Store) {
         store.users.insert(raw.user.clone().into());
         self.by_server_id.update(|servers| {
             if let Some(server_id) = raw.server_id.clone() {
