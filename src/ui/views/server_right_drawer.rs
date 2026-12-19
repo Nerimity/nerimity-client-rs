@@ -12,6 +12,7 @@ use crate::stores::user_presences::UserPresence;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
+use crate::ui::components::gradient_text::gradient_text;
 use crate::ui::hooks::current_server::CurrentServerHook;
 
 #[derive(Clone, PartialEq)]
@@ -333,6 +334,7 @@ struct MemberItemProps {
 #[component]
 fn MemberItem(props: MemberItemProps) -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
+    let current_server_hook = use_context::<CurrentServerHook>().expect("Store context missing");
 
     basic_item()
         .px_1()
@@ -350,12 +352,19 @@ fn MemberItem(props: MemberItemProps) -> impl IntoElement {
                 .size_8()
                 .cdn_size(40),
         )
-        .child(text(move || {
-            let member = props.member.get();
-            member
-                .nickname
-                .clone()
-                .or_else(|| member.user(store).map(|user| user.username))
-                .unwrap_or_default()
-        }))
+        .child(
+            gradient_text()
+                .color(move || {
+                    let member = props.member.get();
+                    member.top_color(&current_server_hook)
+                })
+                .text(move || {
+                    let member = props.member.get();
+                    member
+                        .nickname
+                        .clone()
+                        .or_else(|| member.user(store).map(|user| user.username))
+                        .unwrap_or_default()
+                }),
+        )
 }

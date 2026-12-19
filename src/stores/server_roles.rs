@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use nsh_core::element::{Signal, signal};
 
-use crate::api::api_types::RawServerRole;
+use crate::{
+    api::api_types::RawServerRole, ui::components::gradient_text::parse_gradient_shorthand,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct ServerRole {

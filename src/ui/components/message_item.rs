@@ -1,6 +1,8 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
+use crate::ui::components::gradient_text::gradient_text;
+use crate::ui::hooks::current_server::CurrentServerHook;
 use crate::ui::theme;
 use crate::utils::time::friendly_timestamp;
 use crate::{
@@ -100,12 +102,28 @@ pub struct MessageHeaderProps {
 
 #[component]
 fn MessageHeader(props: MessageHeaderProps) -> impl IntoElement {
+    let current_server_hook = use_context::<CurrentServerHook>().expect("Store context missing");
+
+    let member = computed(move || {
+        props
+            .message
+            .with(move |msg| current_server_hook.current_server_member_by_id(&msg.created_by.id))
+    });
+
     view()
         .flex_row()
         .gap_2()
         .items_center()
         .child(
-            text(move || props.message.get().created_by.username).font_weight(FontWeight::MEDIUM),
+            gradient_text()
+                .text(move || {
+                    let user = props.message.get().created_by;
+                    member
+                        .get()
+                        .and_then(|m| m.nickname)
+                        .unwrap_or(user.username)
+                })
+                .color(move || member.get().and_then(|m| m.top_color(&current_server_hook))),
         )
         .child(
             text(move || {

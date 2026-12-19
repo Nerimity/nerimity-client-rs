@@ -5,6 +5,7 @@ use nsh_core::element::{JsObject, Signal, signal};
 use crate::{
     api::api_types::RawServerMember,
     stores::{store::Store, users::User},
+    ui::hooks::current_server::CurrentServerHook,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
@@ -22,6 +23,15 @@ impl ServerMember {
             .users
             .by_id()
             .with(|users| users.get(&self.user_id).cloned())
+    }
+
+    pub fn top_color(&self, current_server_hook: &CurrentServerHook) -> Option<String> {
+        current_server_hook.sorted_roles().with(|roles| {
+            roles
+                .iter()
+                .filter(|role| self.role_ids.contains(&role.id))
+                .find_map(|role| role.hex_color.clone())
+        })
     }
 }
 

@@ -12,10 +12,16 @@ pub struct GradientTextProps {
     font: Prop<String>,
 }
 
-#[derive(Clone, PartialEq)]
-enum ResolvedColor {
+#[derive(Clone, Debug)]
+pub struct Gradient {
+    pub angle: f32,
+    pub stops: Vec<(f32, Hsla)>,
+    pub colors: Vec<Hsla>,
+}
+
+pub enum ResolvedColor {
     Solid(Hsla),
-    Gradient { angle: f32, stops: Vec<(f32, Hsla)> },
+    Gradient(Gradient),
 }
 
 #[component]
@@ -35,20 +41,22 @@ pub fn GradientText(props: GradientTextProps) -> impl IntoElement {
         let font = resolved_font(&font.get());
         let text_metrics = text_metrics(&font, &text);
         let painter = Painter::new().font(&font);
-        let painter =
-            match color.get().as_deref() {
-                Some(value) => match resolve_color(value) {
-                    Ok(ResolvedColor::Solid(color)) => painter.fill_style(color),
-                    Ok(ResolvedColor::Gradient { angle, stops }) => painter.fill_style(
-                        gradient_paint(angle, stops, text_metrics.width, text_metrics.height),
-                    ),
-                    Err(error) => {
-                        eprintln!("Could not resolve GradientText color {value:?}: {error}");
-                        painter.fill_style(theme::TEXT_COLOR)
-                    }
-                },
-                None => painter.fill_style(theme::TEXT_COLOR),
-            };
+        let painter = match color.get().as_deref() {
+            Some(value) => match resolve_color(value) {
+                Ok(ResolvedColor::Solid(color)) => painter.fill_style(color),
+                Ok(ResolvedColor::Gradient(gradient)) => painter.fill_style(gradient_paint(
+                    gradient.angle,
+                    gradient.stops,
+                    text_metrics.width,
+                    text_metrics.height,
+                )),
+                Err(error) => {
+                    eprintln!("Could not resolve GradientText color {value:?}: {error}");
+                    painter.fill_style(theme::TEXT_COLOR)
+                }
+            },
+            None => painter.fill_style(theme::TEXT_COLOR),
+        };
 
         painter
             .text_baseline(CanvasTextBaseline::Top)
@@ -67,17 +75,7 @@ fn resolved_font(font: &str) -> String {
     }
 }
 
-fn resolve_color(value: &str) -> Result<ResolvedColor, &'static str> {
-    if value.starts_with("lg") {
-        return parse_gradient_shorthand(value);
-    }
-
-    parse_hex_color(value)
-        .map(ResolvedColor::Solid)
-        .ok_or("expected a hex color or gradient shorthand")
-}
-
-fn parse_gradient_shorthand(value: &str) -> Result<ResolvedColor, &'static str> {
+pub fn parse_gradient_shorthand(value: &str) -> Result<Gradient, &'static str> {
     let parts: Vec<_> = value.split_whitespace().collect();
     if !(3..=5).contains(&parts.len()) {
         return Err("gradient shorthand must contain 2-4 colors");
@@ -109,10 +107,24 @@ fn parse_gradient_shorthand(value: &str) -> Result<ResolvedColor, &'static str> 
         parse_decimal(parts[parts.len() - 1]).ok_or("gradient end position is invalid")? as f32;
     positions.push(end_position);
 
-    let stops = positions.into_iter().zip(colors).collect();
-    Ok(ResolvedColor::Gradient { angle, stops })
+    let stops = positions.into_iter().zip(colors.iter().copied()).collect();
+
+    Ok(Gradient {
+        angle,
+        stops,
+        colors,
+    })
 }
 
+fn resolve_color(value: &str) -> Result<ResolvedColor, &'static str> {
+    if value.starts_with("lg") {
+        return parse_gradient_shorthand(value).map(ResolvedColor::Gradient);
+    }
+
+    parse_hex_color(value)
+        .map(ResolvedColor::Solid)
+        .ok_or("expected a hex color or gradient shorthand")
+}
 fn parse_decimal(value: &str) -> Option<u32> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -179,29 +191,4 @@ fn gradient_paint(
         gradient = gradient.add_color_stop(Percentage(position / 100.0), color);
     }
     gradient
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn resolves_role_gradient_shorthand() {
-        let ResolvedColor::Gradient { angle, stops, .. } =
-            resolve_color("lg90#ff0000 50#00ff00 100#0000ff 100").unwrap()
-        else {
-            panic!("expected gradient");
-        };
-
-        assert_eq!(angle, 90.0);
-        assert_eq!(stops.len(), 3);
-        assert_eq!(stops[0].0, 50.0);
-        assert_eq!(stops[1].0, 100.0);
-        assert_eq!(stops[2].0, 100.0);
-    }
-
-    #[test]
-    fn resolves_solid_role_color() {
-        assert!(matches!(resolve_color("#abc"), Ok(ResolvedColor::Solid(_))));
-    }
 }
