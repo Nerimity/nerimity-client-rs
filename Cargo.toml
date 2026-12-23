@@ -7,8 +7,8 @@ publish = false
 [workspace]
 
 [dependencies]
-nsh-core = "0.10"
-nsh-base = "0.10"
+nsh-core = "0.11"
+nsh-base = "0.11"
 env_logger = "0.11"
 ewebsock = { version = "0.8.0", features = ["tls"] }
 tokio = { version = "1.54.1", features = ["macros", "sync"] }
@@ -33,14 +33,14 @@ web-sys = { version = "0.3", features = ["console", "Event", "EventTarget", "His
 
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { version = "0.10", default-features = false, features = ["svg", "net"] }
+nsh-platform-linux = { version = "0.11", default-features = false, features = ["svg", "net"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "0.10", default-features = false, features = ["svg"] }
+nsh-platform-macos = { version = "0.11", default-features = false, features = ["svg"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 nsh-platform-windows = {
-    version = "0.10",
+    version = "0.11",
     default-features = false,
     features = ["svg", "net", "webp"]
 }

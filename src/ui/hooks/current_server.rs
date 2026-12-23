@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use nsh_core::prelude::*;
 
 use crate::stores::server_members::ServerMember;

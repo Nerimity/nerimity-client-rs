@@ -1,5 +1,4 @@
-use nsh_core::canvas::{CanvasGradient, CanvasTextBaseline};
-use nsh_core::element::{IntoElement, canvas, component};
+use nsh_core::element::{component, text as text_element, IntoElement};
 use nsh_core::prelude::*;
 
 use crate::ui::theme;
@@ -8,8 +7,6 @@ use crate::ui::theme;
 pub struct GradientTextProps {
     text: Prop<String>,
     color: Prop<Option<String>>,
-    #[prop(default)]
-    font: Prop<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -28,51 +25,26 @@ pub enum ResolvedColor {
 pub fn GradientText(props: GradientTextProps) -> impl IntoElement {
     let text = props.text;
     let color = props.color;
-    let font = props.font;
-
-    let metrics = computed(move || {
-        let text = text.get();
-        let font = resolved_font(&font.get());
-        text_metrics(&font, &text)
-    });
-
-    canvas(move || {
-        let text = text.get();
-        let font = resolved_font(&font.get());
-        let text_metrics = text_metrics(&font, &text);
-        let painter = Painter::new().font(&font);
-        let painter = match color.get().as_deref() {
+    text_element(move || text.get())
+        .text_color(move || match color.get().as_deref() {
             Some(value) => match resolve_color(value) {
-                Ok(ResolvedColor::Solid(color)) => painter.fill_style(color),
-                Ok(ResolvedColor::Gradient(gradient)) => painter.fill_style(gradient_paint(
-                    gradient.angle,
-                    gradient.stops,
-                    text_metrics.width,
-                    text_metrics.height,
-                )),
+                Ok(ResolvedColor::Solid(color)) => color,
+                Ok(ResolvedColor::Gradient(_)) => rgba(0x00000000).into(),
                 Err(error) => {
                     eprintln!("Could not resolve GradientText color {value:?}: {error}");
-                    painter.fill_style(theme::TEXT_COLOR)
+                    theme::TEXT_COLOR
                 }
             },
-            None => painter.fill_style(theme::TEXT_COLOR),
-        };
-
-        painter
-            .text_baseline(CanvasTextBaseline::Top)
-            .fill_text(&text, 0.0, 0.0)
-    })
-    .w(move || metrics.get().width)
-    .h(move || metrics.get().height)
-    .label(move || text.get())
-}
-
-fn resolved_font(font: &str) -> String {
-    if font.is_empty() {
-        "14px sans-serif".to_owned()
-    } else {
-        font.to_owned()
-    }
+            None => theme::TEXT_COLOR,
+        })
+        .bg_clip_text()
+        .app_class(move || {
+            color
+                .get()
+                .and_then(|value| gradient_class(&value).ok())
+                .map(Into::into)
+        })
+        .label(move || text.get())
 }
 
 pub fn parse_gradient_shorthand(value: &str) -> Result<Gradient, &'static str> {
@@ -125,6 +97,42 @@ fn resolve_color(value: &str) -> Result<ResolvedColor, &'static str> {
         .map(ResolvedColor::Solid)
         .ok_or("expected a hex color or gradient shorthand")
 }
+
+fn gradient_class(value: &str) -> Result<String, &'static str> {
+    let gradient = parse_gradient_shorthand(value)?;
+    let parts: Vec<_> = value.split_whitespace().collect();
+    let first = parts[0];
+    let color_start = first
+        .find('#')
+        .ok_or("gradient shorthand is missing its first color")?;
+    let mut colors = vec![&first[color_start..]];
+    let mut positions = Vec::with_capacity(parts.len() - 1);
+
+    for part in &parts[1..parts.len() - 1] {
+        let color_start = part.find('#').ok_or("gradient stop is missing a color")?;
+        let position =
+            parse_decimal(&part[..color_start]).ok_or("gradient stop position is invalid")?;
+        positions.push(position);
+        colors.push(&part[color_start..]);
+    }
+
+    let end_position =
+        parse_decimal(parts[parts.len() - 1]).ok_or("gradient end position is invalid")?;
+    positions.push(end_position);
+
+    let stops = positions
+        .into_iter()
+        .zip(colors)
+        .map(|(position, color)| format!("{color}_{position}%"))
+        .collect::<Vec<_>>()
+        .join(",");
+
+    Ok(format!(
+        "bg-[linear-gradient({}deg,{stops})]",
+        gradient.angle
+    ))
+}
+
 fn parse_decimal(value: &str) -> Option<u32> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -161,34 +169,4 @@ fn parse_hex_color(value: &str) -> Option<Hsla> {
 
     let packed = u32::from_be_bytes([red, green, blue, alpha]);
     Some(rgba(packed).into())
-}
-
-fn gradient_paint(
-    angle: f32,
-    stops: Vec<(f32, Hsla)>,
-    width: Points,
-    height: Points,
-) -> CanvasGradient {
-    let radians = angle.to_radians();
-    let direction_x = radians.sin();
-    let direction_y = -radians.cos();
-    let extent = width.0 * direction_x.abs() + height.0 * direction_y.abs();
-    let center_x = width.0 / 2.0;
-    let center_y = height.0 / 2.0;
-    let half_extent = extent / 2.0;
-    let mut gradient = CanvasGradient::linear(
-        Point::new(
-            Points(center_x - direction_x * half_extent),
-            Points(center_y - direction_y * half_extent),
-        ),
-        Point::new(
-            Points(center_x + direction_x * half_extent),
-            Points(center_y + direction_y * half_extent),
-        ),
-    );
-
-    for (position, color) in stops {
-        gradient = gradient.add_color_stop(Percentage(position / 100.0), color);
-    }
-    gradient
 }
