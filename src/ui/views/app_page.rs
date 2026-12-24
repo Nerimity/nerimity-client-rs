@@ -2,6 +2,7 @@ use nsh_core::element::{IntoElement, component, provide_context};
 use nsh_core::prelude::*;
 
 use crate::api::socket::Socket;
+use crate::ui::components::drawer::drawer;
 use crate::ui::hooks::current_server::CurrentServerHook;
 use crate::ui::theme;
 use crate::ui::views::message_pane::message_pane;
@@ -47,19 +48,51 @@ pub fn AppPage() -> impl IntoElement {
             eprintln!("Could not request server members: {error}");
         }
     });
-    let content = move || {
+    // let content = move || {
+    //     view()
+    //         .text_color(theme::TEXT_COLOR)
+    //         .flex_1()
+    //         .bg(theme::BACKGROUND)
+    //         .flex_row()
+    //         .child(sidebar())
+    //         .child(server_channel_drawer())
+    //         .child(when(
+    //             move || channels.selected_id().get().is_some(),
+    //             || message_pane(),
+    //         ))
+    //         .child(server_right_drawer())
+    // };
+
+    let left_drawer = move || {
         view()
-            .text_color(theme::TEXT_COLOR)
-            .flex_1()
-            .bg(theme::BACKGROUND)
             .flex_row()
             .child(sidebar())
             .child(server_channel_drawer())
+            .bg(theme::DRAWER_BG)
+            .flex_1()
+    };
+    let right_drawer = move || {
+        view()
+            .child(server_right_drawer())
+            .bg(theme::DRAWER_BG)
+            .flex_1()
+    };
+    let main_content = move || {
+        view()
             .child(when(
                 move || channels.selected_id().get().is_some(),
                 || message_pane(),
             ))
-            .child(server_right_drawer())
+            .bg(theme::BACKGROUND)
+            .flex_1()
     };
+
+    let content = move || {
+        drawer()
+            .left_drawer(left_drawer())
+            .right_drawer(right_drawer())
+            .content(main_content())
+    };
+
     content().into_element()
 }

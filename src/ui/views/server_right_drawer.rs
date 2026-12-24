@@ -324,7 +324,8 @@ pub fn ServerRightDrawer() -> impl IntoElement {
     )
     .keys(move || rows.with(|items| items.iter().map(DrawerRow::key).collect::<Vec<_>>()))
     .bg(theme::DRAWER_BG)
-    .w_60()
+    .w_full()
+    .flex_1()
 }
 
 #[derive(Clone, PartialEq, Props)]

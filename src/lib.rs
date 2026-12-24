@@ -8,6 +8,7 @@ pub mod utils;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
+use crate::ui::components::drawer::drawer;
 use crate::ui::theme;
 use crate::ui::views::app_page::app_page;
 use crate::ui::views::login_page::login_page;
@@ -41,12 +42,13 @@ pub fn App() -> impl IntoElement {
         .expect("invalid route");
 
     provide_context(router.clone());
-    
+
     let content = move || {
         view()
-        .flex_1()
+            .flex_1()
             .child(when(router.route_is(Page::AppPage), || app_page()))
             .child(when(router.route_is(Page::LoginPage), || login_page()))
     };
+
     app_window().id("main").content(content)
 }
