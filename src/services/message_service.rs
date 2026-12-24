@@ -41,7 +41,7 @@ pub struct PostMessageOptions {
 pub async fn post_message(options: PostMessageOptions) -> Result<RawMessage, String> {
     let channel_id = options.channel_id;
 
-    let url = format!("{API_BASE}/api/channels/{channel_id}/messages");
+    let url = format!("{API_BASE}/channels/{channel_id}/messages");
     let client = http_client();
 
     let payload = serde_json::json!({

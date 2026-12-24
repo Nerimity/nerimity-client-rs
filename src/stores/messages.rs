@@ -149,7 +149,9 @@ impl MessagesStore {
                             }
                         });
                     }
-                    Err(_) => {}
+                    Err(err) => {
+                        println!("Failed to send message {:?}", err)
+                    }
                 }
             });
         });
