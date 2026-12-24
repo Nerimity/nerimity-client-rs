@@ -12,7 +12,7 @@ pub fn ServerChannelDrawer() -> impl IntoElement {
 
     scroll()
         .bg(theme::DRAWER_BG)
-        .flex_1()
+        .w_full()
         .child(view().gap_1().w_full().flex_col().child(each(
             move || {
                 let selected = servers.selected_id().get().unwrap_or("".to_string());
