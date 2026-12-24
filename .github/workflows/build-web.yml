@@ -1,0 +1,59 @@
+name: Build Web (Rust NSH)
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build-web-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          bin=$(find "$HOME" -type f -name nsh -perm -u+x | head -n1)
+          test -n "$bin"
+          dirname "$bin" >> "$GITHUB_PATH"
+
+      - name: Build Web (WASM)
+        run: nsh package . --target web
+
+      - name: Zip The Build
+        run: |
+          cd .nsh/out/nerimity-client-rs
+          test -f index.html
+          zip -r "$GITHUB_WORKSPACE/rs-web.zip" .
+
+      - name: Deploy to Server
+        uses: marcodallasanta/ssh-scp-deploy@v1.2.0
+        with:
+          local: "rs-web.zip"
+          remote: "/var/www/rs-web.zip"
+          host: ${{ secrets.HOST }}
+          user: ${{ secrets.USER }}
+          password: ${{ secrets.PASS }}
+
+      - name: Unzip built
+        uses: appleboy/ssh-action@v0.1.10
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USER }}
+          password: ${{ secrets.PASS }}
+          port: ${{ secrets.PORT }}
+          script: |
+            mkdir -p /var/www/flutter.nerimity.com
+            unzip -o -DD /var/www/rs-web.zip -d /var/www/flutter.nerimity.com
+            rm -f /var/www/rs-web.zip
