@@ -101,23 +101,20 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             x.set(target);
             let _ = content_motion.play(
                 MotionSpec::new(
-                    KeyframeTiming::new(duration)
-                        .easing(Easing::Bezier(0.2, 0.8, 0.2, 1.0)),
+                    KeyframeTiming::new(duration).easing(Easing::Bezier(0.2, 0.8, 0.2, 1.0)),
                 )
                 .values(MotionChannel::TranslateX, [offset, 0.0]),
             );
 
             if target == 0.0 && pos < 0.0 {
-                let _ = right_motion.play(
-                    MotionSpec::new(KeyframeTiming::new(duration)).track(
-                        MotionChannel::TranslateX,
-                        [
-                            Keyframe::at(0.0, -width),
-                            Keyframe::at(0.999, -width),
-                            Keyframe::at(1.0, 0.0),
-                        ],
-                    ),
-                );
+                let _ = right_motion.play(MotionSpec::new(KeyframeTiming::new(duration)).track(
+                    MotionChannel::TranslateX,
+                    [
+                        Keyframe::at(0.0, -width),
+                        Keyframe::at(0.999, -width),
+                        Keyframe::at(1.0, 0.0),
+                    ],
+                ));
             }
 
             current_page.set(page);
@@ -166,11 +163,7 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                 })
                 .z_index(1111111111)
                 .bind_motion(&content_motion)
-                .child(
-                    view()
-                        .flex_1()
-                        .bind_translate_x(&translate)
-                        .child(props.content.place(|slot| slot)),
-                ),
+                .bind_translate_x(&translate)
+                .child(view().flex_1().child(props.content.place(|slot| slot))),
         )
 }
