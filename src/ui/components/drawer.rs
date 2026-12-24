@@ -34,10 +34,17 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
 
     let is_wide = signal(false);
     let sliding = animated_value(1.0);
+    let drag_allow_pos = animated_value(1.0);
+    let drag_allow_neg = animated_value(1.0);
 
-    let drag_translate = drag_x
-        .div(&limit)
-        .interpolate(&[-1.0, 1.0], &[-1.0, 1.0])
+    let drag_norm = drag_x.div(&limit);
+    let drag_neg = drag_norm
+        .interpolate(&[-1.0, 0.0], &[-1.0, 0.0])
+        .mul(&drag_allow_neg);
+    let drag_translate = drag_norm
+        .interpolate(&[0.0, 1.0], &[0.0, 1.0])
+        .mul(&drag_allow_pos)
+        .add(&drag_neg)
         .mul(&limit)
         .mul(&sliding);
 
@@ -73,6 +80,8 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                 snap_x.set(0.0);
                 current_x.set(0.0);
                 current_page.set(DrawerPage::Content);
+                drag_allow_pos.set(1.0);
+                drag_allow_neg.set(1.0);
             }
         })
         .pan_values(Some(&drag_x), None)
@@ -98,7 +107,8 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             }
             let width = drawer_width.get_untracked();
 
-            let (min, max) = match current_page.get_untracked() {
+            let before_page = current_page.get_untracked();
+            let (min, max) = match before_page {
                 DrawerPage::Left => (0.0, width),
                 DrawerPage::Content => (-width, width),
                 DrawerPage::Right => (-width, 0.0),
@@ -106,29 +116,61 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
 
             let drag = e.value_x.unwrap_or(0.0);
             let pos = (current_x.get_untracked() + drag).clamp(min, max);
-            let projected = (pos + e.velocity_x * 0.2).clamp(min, max);
 
-            let (target, page) = if projected > width / 2.0 {
-                (width, DrawerPage::Left)
-            } else if projected < -width / 2.0 {
-                (-width, DrawerPage::Right)
+            let mut page = if pos > width / 2.0 {
+                DrawerPage::Left
+            } else if pos < -width / 2.0 {
+                DrawerPage::Right
             } else {
-                (0.0, DrawerPage::Content)
+                DrawerPage::Content
+            };
+
+            let speed = e.velocity_x.abs();
+            let moved = e.translation.x.0.abs();
+            if speed >= 500.0 && moved <= speed * 0.15 {
+                page = if e.velocity_x > 0.0 {
+                    match before_page {
+                        DrawerPage::Right => DrawerPage::Content,
+                        DrawerPage::Content | DrawerPage::Left => DrawerPage::Left,
+                    }
+                } else {
+                    match before_page {
+                        DrawerPage::Left => DrawerPage::Content,
+                        DrawerPage::Content | DrawerPage::Right => DrawerPage::Right,
+                    }
+                };
+            }
+
+            let target = match page {
+                DrawerPage::Left => width,
+                DrawerPage::Content => 0.0,
+                DrawerPage::Right => -width,
             };
 
             drag_x.set(0.0);
             snap_x.set(pos);
 
-            let dist = (target - pos).abs();
-            if dist > 0.5 {
-                let speed = e.velocity_x.abs().max(1.0);
-                let ms = ((dist / speed) * 1000.0).clamp(150.0, 350.0);
-                snap_x.timing(target, ms, Easing::EaseOut);
+            if (target - pos).abs() > 0.5 {
+                snap_x.timing(target, 200.0, Easing::Bezier(0.25, 0.1, 0.25, 1.0));
             } else {
                 snap_x.set(target);
             }
             current_x.set(target);
             current_page.set(page);
+            match page {
+                DrawerPage::Left => {
+                    drag_allow_pos.set(0.0);
+                    drag_allow_neg.set(1.0);
+                }
+                DrawerPage::Content => {
+                    drag_allow_pos.set(1.0);
+                    drag_allow_neg.set(1.0);
+                }
+                DrawerPage::Right => {
+                    drag_allow_pos.set(1.0);
+                    drag_allow_neg.set(0.0);
+                }
+            }
         })
         .text_color(WHITE)
         .flex_row()
