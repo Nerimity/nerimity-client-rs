@@ -24,6 +24,8 @@ const WIDE_DRAWER_WIDTH: f32 = 280.0;
 #[component]
 pub fn Drawer(props: DrawerProps) -> impl IntoElement {
     let x = animated_value(0.0);
+    let content_motion = motion();
+    let right_motion = motion();
     let current_page = signal(DrawerPage::Content);
 
     let drawer_width = signal(0.0_f32);
@@ -64,6 +66,10 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             }
         })
         .pan_values(Some(&x), None)
+        .on_pan_start(move |_: &PanEvent| {
+            content_motion.reset();
+            right_motion.reset();
+        })
         .on_pan_end(move |e: &PanEvent| {
             if is_wide.get_untracked() {
                 x.set(0.0);
@@ -88,22 +94,32 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                 (0.0, DrawerPage::Content)
             };
 
-            let stiffness = (170.0 + e.velocity_x.abs() * 0.2).min(700.0);
-            let damping = 2.0 * stiffness.sqrt();
+            let offset = pos - target;
+            let duration =
+                (4000.0 * offset.abs() / e.velocity_x.abs().max(1.0)).clamp(150.0, 350.0);
 
-            let max_speed = (target - pos).abs() * stiffness.sqrt();
-            let velocity = e.velocity_x.clamp(-max_speed, max_speed);
-
-            x.set(pos);
-            x.spring(
-                target,
-                Spring {
-                    stiffness,
-                    damping,
-                    velocity: Some(velocity),
-                    ..Spring::default()
-                },
+            x.set(target);
+            let _ = content_motion.play(
+                MotionSpec::new(
+                    KeyframeTiming::new(duration)
+                        .easing(Easing::Bezier(0.2, 0.8, 0.2, 1.0)),
+                )
+                .values(MotionChannel::TranslateX, [offset, 0.0]),
             );
+
+            if target == 0.0 && pos < 0.0 {
+                let _ = right_motion.play(
+                    MotionSpec::new(KeyframeTiming::new(duration)).track(
+                        MotionChannel::TranslateX,
+                        [
+                            Keyframe::at(0.0, -width),
+                            Keyframe::at(0.999, -width),
+                            Keyframe::at(1.0, 0.0),
+                        ],
+                    ),
+                );
+            }
+
             current_page.set(page);
         })
         .text_color(WHITE)
@@ -123,8 +139,13 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                 .bottom_0()
                 .top_0()
                 .w(move || px(drawer_width.get()))
-                .bind_translate_x(&right_shift)
-                .child(props.right_drawer.place(|slot| slot.flex_1())),
+                .bind_motion(&right_motion)
+                .child(
+                    view()
+                        .flex_1()
+                        .bind_translate_x(&right_shift)
+                        .child(props.right_drawer.place(|slot| slot.flex_1())),
+                ),
         )
         .child(
             view()
@@ -143,8 +164,13 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                         0.0
                     })
                 })
-                .child(props.content.place(|slot| slot))
                 .z_index(1111111111)
-                .bind_translate_x(&translate),
+                .bind_motion(&content_motion)
+                .child(
+                    view()
+                        .flex_1()
+                        .bind_translate_x(&translate)
+                        .child(props.content.place(|slot| slot)),
+                ),
         )
 }
