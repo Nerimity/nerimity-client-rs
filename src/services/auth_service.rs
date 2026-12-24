@@ -1,22 +1,19 @@
 use serde::Deserialize;
 
-use crate::api::{ http_client::http_client};
-
+use crate::{api::http_client::http_client, config::API_BASE};
 
 pub struct LoginOptions {
     pub email: String,
     pub password: String,
 }
 
-
-
 #[derive(Deserialize)]
-pub struct  LoginResponse {
+pub struct LoginResponse {
     pub token: String,
 }
 
 pub async fn login_request(options: LoginOptions) -> Result<LoginResponse, String> {
-    let url = format!("https://nerimity.com/api/users/login");
+    let url = format!("{API_BASE}/users/login");
     let client = http_client();
 
     let payload = serde_json::json!({

@@ -11,6 +11,7 @@ use crate::{
     api::api_types::{
         RawChannel, RawMessage, RawServer, RawServerMember, RawServerRole, RawUser, RawUserPresence,
     },
+    config::WS_URL,
     stores::store::Store,
 };
 
@@ -249,7 +250,7 @@ async fn run_client(
 
     let (event_tx, mut event_rx) = mpsc::channel::<WsEvent>(SOCKET_QUEUE_CAPACITY);
     let mut ws = ewebsock::ws_connect(
-        "wss://nerimity.com/socket.io/?EIO=4&transport=websocket".to_owned(),
+        WS_URL.to_string(),
         ewebsock::Options::default(),
         Box::new(move |event| match event_tx.try_send(event) {
             Ok(()) => ControlFlow::Continue(()),

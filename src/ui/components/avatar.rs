@@ -1,6 +1,8 @@
 use nsh_core::element::{IntoElement, component, view};
 use nsh_core::prelude::*;
 
+use crate::config::CDN_BASE;
+
 #[derive(Clone, PartialEq, Props)]
 pub struct AvatarProps {
     avatar: Prop<Option<String>>,
@@ -51,7 +53,7 @@ pub fn Avatar(props: AvatarProps) -> impl IntoElement {
 }
 
 fn avatar_url(avatar: &str, use_webp: bool, cdn_size: Option<u32>) -> String {
-    let mut url = url::Url::parse(&format!("https://cdn.nerimity.com/{avatar}"))
+    let mut url = url::Url::parse(&format!("{CDN_BASE}/{avatar}"))
         .expect("CDN avatar URL uses a fixed valid origin");
 
     if use_webp || cdn_size.is_some() {

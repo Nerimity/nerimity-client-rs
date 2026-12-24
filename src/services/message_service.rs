@@ -1,9 +1,11 @@
-use crate::api::{api_types::RawMessage, http_client::http_client};
+use crate::{
+    api::{api_types::RawMessage, http_client::http_client},
+    config::API_BASE,
+};
 
 pub async fn get_messages(channel_id: &str) -> Result<Vec<RawMessage>, String> {
     println!("GETTING MESSAGES");
-
-    let url = format!("https://nerimity.com/api/channels/{channel_id}/messages?limit=50");
+    let url = format!("{API_BASE}/channels/{channel_id}/messages?limit=50");
 
     let response = match http_client().get(url).await {
         Ok(response) => response,
@@ -38,7 +40,8 @@ pub struct PostMessageOptions {
 
 pub async fn post_message(options: PostMessageOptions) -> Result<RawMessage, String> {
     let channel_id = options.channel_id;
-    let url = format!("https://nerimity.com/api/channels/{channel_id}/messages");
+
+    let url = format!("{API_BASE}/api/channels/{channel_id}/messages");
     let client = http_client();
 
     let payload = serde_json::json!({
