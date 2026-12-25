@@ -86,8 +86,6 @@ fn prepare_server(
     let mut default_is_admin = false;
     let mut default_role_rank: Option<usize> = None;
 
-    // Map every role ID to (visible_rank, color_sort_order, hex_color) in one pass.
-    // `sorted_roles` is already sorted descending by order from CurrentServerHook.
     let mut role_lookup: HashMap<&str, (Option<usize>, usize, Option<&str>)> =
         HashMap::with_capacity(sorted_roles.len());
 
