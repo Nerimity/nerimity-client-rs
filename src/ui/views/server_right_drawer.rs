@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use nsh_core::element::{IntoElement, ParentElement, component};
 use nsh_core::prelude::*;
@@ -9,6 +10,7 @@ use crate::stores::server_roles::ServerRole;
 use crate::stores::servers::Server;
 use crate::stores::store::Store;
 use crate::stores::user_presences::UserPresence;
+use crate::stores::users::User;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
@@ -16,44 +18,51 @@ use crate::ui::components::gradient_text::gradient_text;
 use crate::ui::hooks::current_server::CurrentServerHook;
 
 #[derive(Clone, PartialEq)]
-enum DrawerRow {
-    RoleHeader {
-        server_id: String,
-        role_id: String,
-        name: String,
-        count: usize,
-    },
-    Member {
-        server_id: String,
-        member: ServerMember,
-    },
+struct PreparedRole {
+    name: String,
+    key: String,
 }
 
 #[derive(Clone, PartialEq)]
 struct PreparedMember {
-    member: ServerMember,
+    user_id: String,
+    key: String,
     display_name: String,
-    role_id: String,
-    is_offline: bool,
+    sort_key: String,
+    avatar: Option<String>,
+    hex_color: String,
+    top_color: Option<String>,
+    role_rank: Option<usize>,
+    role_ids: Vec<String>,
 }
 
 #[derive(Clone, PartialEq)]
 struct PreparedServer {
-    server: Server,
-    roles: HashMap<String, ServerRole>,
-    ordered_roles: Vec<ServerRole>,
-    members: Vec<PreparedMember>,
+    server_id: String,
+    created_by_id: String,
+    default_role_id: String,
+    default_is_admin: bool,
+    admin_role_ids: HashSet<String>,
+    ordered_roles: Vec<PreparedRole>,
+    offline_key: String,
+    members: Vec<Rc<PreparedMember>>,
+}
+
+#[derive(Clone, PartialEq)]
+enum DrawerRow {
+    RoleHeader {
+        key: String,
+        name: String,
+        count: usize,
+    },
+    Member(Rc<PreparedMember>),
 }
 
 impl DrawerRow {
     fn key(&self) -> String {
         match self {
-            Self::RoleHeader {
-                server_id, role_id, ..
-            } => format!("role:{server_id}:{role_id}"),
-            Self::Member { server_id, member } => {
-                format!("member:{server_id}:{}", member.user_id)
-            }
+            Self::RoleHeader { key, .. } => key.clone(),
+            Self::Member(member) => member.key.clone(),
         }
     }
 }
@@ -67,147 +76,188 @@ fn has_bit(value: i32, bit: i32) -> bool {
 }
 
 fn prepare_server(
-    server: Server,
-    roles: HashMap<String, ServerRole>,
-    members: Vec<ServerMember>,
-    presences: &HashMap<String, UserPresence>,
-    store: Store,
+    server: &Server,
+    sorted_roles: &[ServerRole],
+    members: &HashMap<String, ServerMember>,
+    users: &HashMap<String, User>,
 ) -> PreparedServer {
-    let mut ordered_roles: Vec<ServerRole> = roles
-        .values()
-        .filter(|role| !role.hide_role)
-        .cloned()
-        .collect();
-    ordered_roles.sort_by(|a, b| b.order.cmp(&a.order).then_with(|| a.id.cmp(&b.id)));
+    let mut ordered_roles = Vec::with_capacity(sorted_roles.len());
+    let mut admin_role_ids = HashSet::new();
+    let mut default_is_admin = false;
+    let mut default_role_rank: Option<usize> = None;
 
-    let role_rank: HashMap<&str, usize> = ordered_roles
-        .iter()
-        .enumerate()
-        .map(|(rank, role)| (role.id.as_str(), rank))
-        .collect();
+    // Map every role ID to (visible_rank, color_sort_order, hex_color) in one pass.
+    // `sorted_roles` is already sorted descending by order from CurrentServerHook.
+    let mut role_lookup: HashMap<&str, (Option<usize>, usize, Option<&str>)> =
+        HashMap::with_capacity(sorted_roles.len());
 
-    let mut members: Vec<PreparedMember> = members
-        .into_iter()
-        .map(|member| {
-            let role_id = member
-                .role_ids
-                .iter()
-                .filter_map(|role_id| role_rank.get(role_id.as_str()).map(|rank| (*rank, role_id)))
-                .min_by_key(|(rank, _)| *rank)
-                .map(|(_, role_id)| role_id.clone())
-                .unwrap_or_else(|| server.default_role_id.clone());
-            let is_offline = presences
-                .get(&member.user_id)
-                .map_or(true, |presence| presence.status == 0);
-            let display_name = member
-                .nickname
-                .clone()
-                .or_else(|| member.user(store).map(|user| user.username))
-                .unwrap_or_default()
-                .to_lowercase();
+    for (color_order, role) in sorted_roles.iter().enumerate() {
+        let is_admin = has_bit(role.permissions, ROLE_ADMIN);
+        if is_admin {
+            admin_role_ids.insert(role.id.clone());
+        }
+        if role.id == server.default_role_id {
+            default_is_admin = is_admin;
+        }
 
-            PreparedMember {
-                member,
-                display_name,
-                role_id,
-                is_offline,
+        let visible_rank = if !role.hide_role {
+            let rank = ordered_roles.len();
+            if role.id == server.default_role_id {
+                default_role_rank = Some(rank);
             }
-        })
-        .collect();
-    members.sort_by(|a, b| a.display_name.cmp(&b.display_name));
+            ordered_roles.push(PreparedRole {
+                name: role.name.clone(),
+                key: format!("role:{}:{}", server.id, role.id),
+            });
+            Some(rank)
+        } else {
+            None
+        };
+
+        role_lookup.insert(
+            role.id.as_str(),
+            (visible_rank, color_order, role.hex_color.as_deref()),
+        );
+    }
+
+    let mut prepared_members: Vec<Rc<PreparedMember>> = Vec::with_capacity(members.len());
+    for member in members.values() {
+        let mut best_visible_rank: Option<usize> = None;
+        let mut best_color_order = usize::MAX;
+        let mut top_color: Option<&str> = None;
+
+        for role_id in &member.role_ids {
+            if let Some(&(visible_rank, color_order, hex_color)) = role_lookup.get(role_id.as_str())
+            {
+                if let Some(rank) = visible_rank {
+                    if best_visible_rank.map_or(true, |best| rank < best) {
+                        best_visible_rank = Some(rank);
+                    }
+                }
+                if hex_color.is_some() && color_order < best_color_order {
+                    best_color_order = color_order;
+                    top_color = hex_color;
+                }
+            }
+        }
+
+        let user = users.get(&member.user_id);
+        let display_name = member
+            .nickname
+            .as_deref()
+            .or_else(|| user.map(|u| u.username.as_str()))
+            .unwrap_or("")
+            .to_owned();
+        let sort_key = if display_name
+            .bytes()
+            .any(|b| b.is_ascii_uppercase() || b >= 0x80)
+        {
+            display_name.to_lowercase()
+        } else {
+            display_name.clone()
+        };
+
+        prepared_members.push(Rc::new(PreparedMember {
+            user_id: member.user_id.clone(),
+            key: format!("member:{}:{}", server.id, member.user_id),
+            display_name,
+            sort_key,
+            avatar: user.and_then(|u| u.avatar.clone()),
+            hex_color: user.map(|u| u.hex_color.clone()).unwrap_or_default(),
+            top_color: top_color.map(str::to_owned),
+            role_rank: best_visible_rank.or(default_role_rank),
+            role_ids: member.role_ids.clone(),
+        }));
+    }
+
+    prepared_members.sort_by(|a, b| a.sort_key.cmp(&b.sort_key));
 
     PreparedServer {
-        server,
-        roles,
+        server_id: server.id.clone(),
+        created_by_id: server.created_by_id.clone(),
+        default_role_id: server.default_role_id.clone(),
+        default_is_admin,
+        admin_role_ids,
         ordered_roles,
-        members,
+        offline_key: format!("role:{}:offline", server.id),
+        members: prepared_members,
     }
 }
 
-fn build_rows(prepared: &PreparedServer, channel: &Channel) -> Vec<DrawerRow> {
+fn build_rows(
+    prepared: &PreparedServer,
+    channel: &Channel,
+    presences: &HashMap<String, UserPresence>,
+) -> Vec<DrawerRow> {
     let channel_permissions = channel.permissions.as_deref().unwrap_or(&[]);
-    let permission_by_role: HashMap<&str, i32> = channel_permissions
-        .iter()
-        .map(|permission| (permission.role_id.as_str(), permission.permissions))
+    let mut default_is_public = prepared.default_is_admin;
+    let mut visible_role_ids: HashSet<&str> = HashSet::with_capacity(channel_permissions.len());
+
+    for permission in channel_permissions {
+        if has_bit(permission.permissions, PUBLIC_CHANNEL) {
+            if permission.role_id == prepared.default_role_id {
+                default_is_public = true;
+            }
+            visible_role_ids.insert(permission.role_id.as_str());
+        }
+    }
+
+    let mut groups: Vec<Vec<usize>> = (0..prepared.ordered_roles.len())
+        .map(|_| Vec::new())
         .collect();
-    let permission_for = |role_id: &str| permission_by_role.get(role_id).copied().unwrap_or(0);
+    let mut offline: Vec<usize> = Vec::new();
 
-    let default_is_public = has_bit(
-        permission_for(&prepared.server.default_role_id),
-        PUBLIC_CHANNEL,
-    ) || prepared
-        .roles
-        .get(&prepared.server.default_role_id)
-        .is_some_and(|role| has_bit(role.permissions, ROLE_ADMIN));
-
-    let mut visible_role_ids: HashSet<&str> = channel_permissions
-        .iter()
-        .filter(|permission| has_bit(permission.permissions, PUBLIC_CHANNEL))
-        .map(|permission| permission.role_id.as_str())
-        .collect();
-    visible_role_ids.extend(
-        prepared
-            .roles
-            .values()
-            .filter(|role| has_bit(role.permissions, ROLE_ADMIN))
-            .map(|role| role.id.as_str()),
-    );
-
-    let mut groups: HashMap<String, Vec<ServerMember>> = HashMap::new();
-    let mut offline = Vec::new();
-
-    for prepared_member in &prepared.members {
-        let member = &prepared_member.member;
-        let can_view = member.user_id == prepared.server.created_by_id
-            || default_is_public
-            || member
-                .role_ids
-                .iter()
-                .any(|role_id| visible_role_ids.contains(role_id.as_str()));
+    for (idx, member) in prepared.members.iter().enumerate() {
+        let can_view = default_is_public
+            || member.user_id == prepared.created_by_id
+            || member.role_ids.iter().any(|role_id| {
+                prepared.admin_role_ids.contains(role_id)
+                    || visible_role_ids.contains(role_id.as_str())
+            });
         if !can_view {
             continue;
         }
 
-        if prepared_member.is_offline {
-            offline.push(member.clone());
-        } else {
-            groups
-                .entry(prepared_member.role_id.clone())
-                .or_default()
-                .push(member.clone());
+        let is_offline = presences
+            .get(&member.user_id)
+            .map_or(true, |presence| presence.status == 0);
+
+        if is_offline {
+            offline.push(idx);
+        } else if let Some(rank) = member.role_rank {
+            groups[rank].push(idx);
         }
     }
 
-    let mut rows = Vec::new();
+    let mut rows = Vec::with_capacity(prepared.members.len() + prepared.ordered_roles.len() + 1);
 
-    for role in &prepared.ordered_roles {
-        if let Some(group) = groups.remove(&role.id) {
-            if !group.is_empty() {
-                rows.push(DrawerRow::RoleHeader {
-                    server_id: prepared.server.id.clone(),
-                    role_id: role.id.clone(),
-                    name: role.name.clone(),
-                    count: group.len(),
-                });
-                rows.extend(group.into_iter().map(|member| DrawerRow::Member {
-                    server_id: prepared.server.id.clone(),
-                    member,
-                }));
-            }
+    for (rank, group) in groups.into_iter().enumerate() {
+        if !group.is_empty() {
+            let role = &prepared.ordered_roles[rank];
+            rows.push(DrawerRow::RoleHeader {
+                key: role.key.clone(),
+                name: role.name.clone(),
+                count: group.len(),
+            });
+            rows.extend(
+                group
+                    .into_iter()
+                    .map(|idx| DrawerRow::Member(Rc::clone(&prepared.members[idx]))),
+            );
         }
     }
 
     if !offline.is_empty() {
         rows.push(DrawerRow::RoleHeader {
-            server_id: prepared.server.id.clone(),
-            role_id: "offline".to_owned(),
+            key: prepared.offline_key.clone(),
             name: "Offline".to_owned(),
             count: offline.len(),
         });
-        rows.extend(offline.into_iter().map(|member| DrawerRow::Member {
-            server_id: prepared.server.id.clone(),
-            member,
-        }));
+        rows.extend(
+            offline
+                .into_iter()
+                .map(|idx| DrawerRow::Member(Rc::clone(&prepared.members[idx]))),
+        );
     }
 
     rows
@@ -239,9 +289,7 @@ fn render_drawer_row(row: DrawerRow) -> AnyElement {
                     .bg(theme::ITEM_HOVERED_COLOR),
             )
             .into_element(),
-        DrawerRow::Member { member, .. } => {
-            member_item().member(move || member.clone()).into_element()
-        }
+        DrawerRow::Member(member) => member_item(member).into_element(),
     }
 }
 
@@ -254,6 +302,7 @@ pub fn ServerRightDrawer() -> impl IntoElement {
     let channels_store = store.channels;
     let members_store = store.server_members;
     let presences_store = store.user_presences;
+    let users_store = store.users;
 
     let selected_server_id = servers_store.selected_id();
     let selected_channel_id = channels_store.selected_id();
@@ -270,19 +319,17 @@ pub fn ServerRightDrawer() -> impl IntoElement {
             return None;
         };
 
-        let members = members_store.server_members_vec(&server_id);
-        let roles = current_server
-            .sorted_roles()
-            .get()
-            .into_iter()
-            .map(|role| (role.id.clone(), role))
-            .collect();
+        let result = current_server.sorted_roles().with(|sorted_roles| {
+            members_store.by_server_id().with(|all_members| {
+                let empty_members = HashMap::new();
+                let members = all_members.get(&server_id).unwrap_or(&empty_members);
+                users_store
+                    .by_id()
+                    .with(|users| Rc::new(prepare_server(&server, sorted_roles, members, users)))
+            })
+        });
 
-        Some(
-            presences_store
-                .by_id()
-                .with(|presences| prepare_server(server, roles, members, presences, store)),
-        )
+        Some(result)
     });
 
     let rows = computed(move || {
@@ -300,11 +347,13 @@ pub fn ServerRightDrawer() -> impl IntoElement {
             let Some(prepared) = prepared.as_ref() else {
                 return Vec::new();
             };
-            if channel.server_id.as_deref() != Some(prepared.server.id.as_str()) {
+            if channel.server_id.as_deref() != Some(prepared.server_id.as_str()) {
                 return Vec::new();
             }
 
-            build_rows(prepared, &channel)
+            presences_store
+                .by_id()
+                .with(|presences| build_rows(prepared, &channel, presences))
         })
     });
 
@@ -328,14 +377,11 @@ pub fn ServerRightDrawer() -> impl IntoElement {
     .flex_1()
 }
 
-#[derive(Clone, PartialEq, Props)]
-struct MemberItemProps {
-    member: Prop<ServerMember>,
-}
-#[component]
-fn MemberItem(props: MemberItemProps) -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
-    let current_server_hook = use_context::<CurrentServerHook>().expect("Store context missing");
+fn member_item(member: Rc<PreparedMember>) -> impl IntoElement {
+    let avatar_member = Rc::clone(&member);
+    let hex_member = Rc::clone(&member);
+    let color_member = Rc::clone(&member);
+    let text_member = member;
 
     basic_item()
         .px_1()
@@ -348,24 +394,14 @@ fn MemberItem(props: MemberItemProps) -> impl IntoElement {
         .flex_row()
         .child(
             avatar()
-                .avatar(move || props.member.get().user(store).unwrap_or_default().avatar)
-                .hex_color(move || props.member.get().user(store).unwrap_or_default().hex_color)
+                .avatar(move || avatar_member.avatar.clone())
+                .hex_color(move || hex_member.hex_color.clone())
                 .size_8()
                 .cdn_size(40),
         )
         .child(
             gradient_text()
-                .color(move || {
-                    let member = props.member.get();
-                    member.top_color(&current_server_hook)
-                })
-                .text(move || {
-                    let member = props.member.get();
-                    member
-                        .nickname
-                        .clone()
-                        .or_else(|| member.user(store).map(|user| user.username))
-                        .unwrap_or_default()
-                }),
+                .color(move || color_member.top_color.clone())
+                .text(move || text_member.display_name.clone()),
         )
 }
