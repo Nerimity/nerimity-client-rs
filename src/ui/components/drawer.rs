@@ -2,6 +2,33 @@ use nsh_core::element::palette::WHITE;
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum DrawerVisibleSide {
+    Hidden,
+    Left,
+    Right,
+    Both, // wide layout
+}
+
+fn side_at(pos: f32) -> DrawerVisibleSide {
+    if pos > 0.5 {
+        DrawerVisibleSide::Left
+    } else if pos < -0.5 {
+        DrawerVisibleSide::Right
+    } else {
+        DrawerVisibleSide::Hidden
+    }
+}
+
+fn drag_position(page: DrawerPage, start: f32, drag: f32, width: f32) -> f32 {
+    let (min, max) = match page {
+        DrawerPage::Left => (0.0, width),
+        DrawerPage::Content => (-width, width),
+        DrawerPage::Right => (-width, 0.0),
+    };
+    (start + drag).clamp(min, max)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum DrawerPage {
     Left,
@@ -21,6 +48,18 @@ const DRAWER_WIDTH: f32 = 0.8;
 const WIDE_BREAKPOINT: f32 = 900.0;
 const WIDE_DRAWER_WIDTH: f32 = 280.0;
 
+#[derive(Clone, Copy)]
+pub struct DrawerContext {
+    pub visible_side: Signal<DrawerVisibleSide>,
+}
+impl DrawerContext {
+    pub fn new() -> Self {
+        let visible_side = signal(DrawerVisibleSide::Hidden);
+
+        Self { visible_side }
+    }
+}
+
 #[component]
 pub fn Drawer(props: DrawerProps) -> impl IntoElement {
     let drag_x = animated_value(0.0);
@@ -36,6 +75,9 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
     let sliding = animated_value(1.0);
     let drag_allow_pos = animated_value(1.0);
     let drag_allow_neg = animated_value(1.0);
+
+    let drawer_ctx = DrawerContext::new();
+    provide_context(drawer_ctx);
 
     let drag_norm = drag_x.div(&limit);
     let drag_neg = drag_norm
@@ -60,6 +102,13 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
         .mul(&limit)
         .mul(&sliding);
 
+    let show = move |side: DrawerVisibleSide| {
+        if drawer_ctx.visible_side.get_untracked() != side {
+            drawer_ctx.visible_side.set(side);
+            println!("visible drawer: {side:?}");
+        }
+    };
+
     view()
         .on_layout(move |bounds: &Bounds<Points>| {
             let full = bounds.size.width.0;
@@ -83,6 +132,11 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
                 drag_allow_pos.set(1.0);
                 drag_allow_neg.set(1.0);
             }
+            if wide {
+                show(DrawerVisibleSide::Both);
+            } else if drawer_ctx.visible_side.get_untracked() == DrawerVisibleSide::Both {
+                show(DrawerVisibleSide::Hidden);
+            }
         })
         .pan_values(Some(&drag_x), None)
         .on_pan_start(move |_e: &PanEvent| {
@@ -91,9 +145,25 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             drag_gen.set(generation);
             let value = snap_x.value();
             spawn(async move {
-                let v = value.await;
-                if drag_gen.get_untracked() == generation {
-                    current_x.set(v);
+                let start = value.await;
+                if drag_gen.get_untracked() != generation {
+                    return;
+                }
+                current_x.set(start);
+
+                // runs until on_pan_end bumps drag_gen
+                while !is_wide.get_untracked() {
+                    let drag = drag_x.value().await;
+                    if drag_gen.get_untracked() != generation {
+                        break;
+                    }
+                    let pos = drag_position(
+                        current_page.get_untracked(),
+                        start,
+                        drag,
+                        drawer_width.get_untracked(),
+                    );
+                    show(side_at(pos));
                 }
             });
         })
@@ -108,14 +178,8 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             let width = drawer_width.get_untracked();
 
             let before_page = current_page.get_untracked();
-            let (min, max) = match before_page {
-                DrawerPage::Left => (0.0, width),
-                DrawerPage::Content => (-width, width),
-                DrawerPage::Right => (-width, 0.0),
-            };
-
             let drag = e.value_x.unwrap_or(0.0);
-            let pos = (current_x.get_untracked() + drag).clamp(min, max);
+            let pos = drag_position(before_page, current_x.get_untracked(), drag, width);
 
             let mut page = if pos > width / 2.0 {
                 DrawerPage::Left
@@ -151,9 +215,19 @@ pub fn Drawer(props: DrawerProps) -> impl IntoElement {
             snap_x.set(pos);
 
             if (target - pos).abs() > 0.5 {
-                snap_x.timing(target, 200.0, Easing::Bezier(0.25, 0.1, 0.25, 1.0));
+                let done = snap_x.timing(target, 200.0, Easing::Bezier(0.25, 0.1, 0.25, 1.0));
+                if page == DrawerPage::Content {
+                    spawn(async move {
+                        if done.await {
+                            show(DrawerVisibleSide::Hidden);
+                        }
+                    });
+                } else {
+                    show(side_at(target));
+                }
             } else {
                 snap_x.set(target);
+                show(side_at(target));
             }
             current_x.set(target);
             current_page.set(page);

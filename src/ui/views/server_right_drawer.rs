@@ -14,6 +14,7 @@ use crate::stores::users::User;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
+use crate::ui::components::drawer::{DrawerContext, DrawerVisibleSide};
 use crate::ui::components::gradient_text::gradient_text;
 use crate::ui::hooks::current_server::CurrentServerHook;
 
@@ -303,12 +304,28 @@ pub fn ServerRightDrawer() -> impl IntoElement {
     let users_store = store.users;
 
     let selected_server_id = servers_store.selected_id();
+
     let selected_channel_id = channels_store.selected_id();
+    let drawer = use_context::<DrawerContext>().expect("Drawer context missing");
+
+    let render_members = computed(move || {
+        if drawer.visible_side.get() == DrawerVisibleSide::Both {
+            return true;
+        }
+        if drawer.visible_side.get() == DrawerVisibleSide::Right {
+            return true;
+        }
+
+        return false;
+    });
 
     let prepared = computed(move || {
         let Some(server_id) = selected_server_id.get() else {
             return None;
         };
+        if !render_members.get() {
+            return None;
+        }
 
         let server = servers_store
             .by_id()
@@ -334,6 +351,11 @@ pub fn ServerRightDrawer() -> impl IntoElement {
         let Some(channel_id) = selected_channel_id.get() else {
             return Vec::new();
         };
+
+        if !render_members.get() {
+            return Vec::new();
+        }
+
         let Some(channel) = channels_store
             .by_id()
             .with(|channels| channels.get(&channel_id).cloned())

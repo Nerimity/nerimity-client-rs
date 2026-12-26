@@ -8,7 +8,6 @@ pub mod utils;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::prelude::*;
 
-use crate::ui::components::drawer::drawer;
 use crate::ui::theme;
 use crate::ui::views::app_page::app_page;
 use crate::ui::views::login_page::login_page;
