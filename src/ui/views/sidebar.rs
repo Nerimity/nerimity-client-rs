@@ -7,6 +7,9 @@ use crate::stores::store::Store;
 use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
+
+const MONO_LOGO: ImageAsset = asset!("mono-logo.webp");
+
 #[component]
 pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
@@ -18,6 +21,13 @@ pub fn Sidebar() -> impl IntoElement {
             .w_full()
             .flex_col()
             .items_center()
+            .child(
+                image(MONO_LOGO)
+                    .w_10()
+                    .h_10()
+                    .bg(black())
+                    .on_error(|message: &str| eprintln!("logo failed: {message}")),
+            )
             .child(each(
                 move || {
                     let mut list = servers.get().into_values().collect::<Vec<_>>();

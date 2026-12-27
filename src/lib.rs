@@ -15,7 +15,7 @@ use crate::utils::router::SpaRouter;
 
 #[native_module("nerimity-client-rs/native")]
 fn native(registry: &mut Registry) {
-    registry.register::<App>();
+    registry.register::<App>().assets(assets!());
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -44,8 +44,6 @@ pub fn App() -> impl IntoElement {
 
     let content = move || {
         view()
-            .bg(theme::BACKGROUND)
-            .p_safe_area()
             .flex_1()
             .child(when(router.route_is(Page::AppPage), || app_page()))
             .child(when(router.route_is(Page::LoginPage), || login_page()))
