@@ -44,6 +44,8 @@ pub fn App() -> impl IntoElement {
 
     let content = move || {
         view()
+            .bg(theme::BACKGROUND)
+            .p_safe_area()
             .flex_1()
             .child(when(router.route_is(Page::AppPage), || app_page()))
             .child(when(router.route_is(Page::LoginPage), || login_page()))
