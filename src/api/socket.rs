@@ -179,7 +179,9 @@ impl Socket {
                     "server:members_fetched" => {
                         Socket::handle_server_members_fetched(&event_store, payload);
                     }
-                    _ => println!("Unhandled Payload: {event}"),
+                    _ => {
+                        println!("Unhandled Payload: {event}")
+                    }
                 }
             }
         });

@@ -308,15 +308,23 @@ pub fn ServerRightDrawer() -> impl IntoElement {
     let selected_channel_id = channels_store.selected_id();
     let drawer = use_context::<DrawerContext>().expect("Drawer context missing");
 
+    let opened_channel_id = signal(None);
+
     let render_members = computed(move || {
-        if drawer.visible_side.get() == DrawerVisibleSide::Both {
-            return true;
-        }
-        if drawer.visible_side.get() == DrawerVisibleSide::Right {
+        let channel_id = selected_channel_id.get();
+
+        if channel_id.is_some() && opened_channel_id.get() == channel_id {
             return true;
         }
 
-        return false;
+        match drawer.visible_side.get() {
+            DrawerVisibleSide::Both => true,
+            DrawerVisibleSide::Right => {
+                opened_channel_id.set(channel_id);
+                true
+            }
+            _ => false,
+        }
     });
 
     let prepared = computed(move || {
