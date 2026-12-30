@@ -21,13 +21,7 @@ pub fn Sidebar() -> impl IntoElement {
             .w_full()
             .flex_col()
             .items_center()
-            .child(
-                image(MONO_LOGO)
-                    .w_10()
-                    .h_10()
-                    .bg(black())
-                    .on_error(|message: &str| eprintln!("logo failed: {message}")),
-            )
+            .child(home_item())
             .child(each(
                 move || {
                     let mut list = servers.get().into_values().collect::<Vec<_>>();
@@ -56,9 +50,9 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
     let press_id = server_id.clone();
     let hovered = signal(false);
 
-    basic_item()
-        .px_1()
-        .rounded_md()
+    sidebar_item()
+        .selected(move || selected_server_id.get().as_deref() == Some(server_id.as_str()))
+        .tooltip(move || Some(props.server.get().name))
         .on_hover(move |hover: &bool| {
             hovered.set(hover.clone());
         })
@@ -66,7 +60,6 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
             selected_server_id.set(Some(press_id.clone()));
             selected_channel_id.set(Some(props.server.get().default_channel_id));
         })
-        .selected(move || selected_server_id.get().as_deref() == Some(server_id.as_str()))
         .child(
             avatar()
                 .avatar(server.avatar)
@@ -75,6 +68,46 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
                 .hovered(hovered)
                 .size_10(),
         )
+}
+
+#[component]
+fn HomeItem() -> impl IntoElement {
+    sidebar_item().child(
+        image(MONO_LOGO)
+            .w_10()
+            .h_10()
+            .rounded_xl()
+            .border_curve(BorderCurve::Continuous)
+            .bg(theme::PRIMARY)
+            .on_error(|message: &str| eprintln!("logo failed: {message}")),
+    )
+}
+
+#[derive(Clone, PartialEq, Props)]
+struct SidebarItemProps {
+    children: Prop<Children>,
+    tooltip: Prop<Option<String>>,
+    selected: Prop<bool>,
+}
+#[derive(Event)]
+pub enum SidebarItemEvent {
+    Press,
+    Hover(bool),
+}
+
+#[component]
+fn SidebarItem(props: SidebarItemProps, cx: Scope<SidebarItemEvent>) -> impl IntoElement {
+    basic_item()
+        .px_1()
+        .rounded_md()
+        .on_hover(move |hover: &bool| {
+            cx.emit(SidebarItemEvent::Hover(hover.clone()));
+        })
+        .on_press(move || {
+            cx.emit(SidebarItemEvent::Press);
+        })
+        .selected(props.selected)
+        .child(props.children)
         .tooltip(
             tooltip()
                 .placement(Placement::Right)
@@ -82,6 +115,11 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
                 .bg(theme::TOOLTIP_BG)
                 .px_2()
                 .py_1()
-                .child(text(server.name).text_color(white())),
+                .child(when(
+                    move || props.tooltip.get().is_some(),
+                    move || {
+                        text(move || props.tooltip.get().unwrap_or_default()).text_color(white())
+                    },
+                )),
         )
 }
