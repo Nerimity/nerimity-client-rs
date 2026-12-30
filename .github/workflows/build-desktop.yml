@@ -24,7 +24,10 @@ jobs:
         shell: pwsh
         run: |
           irm https://nsh.dev/install.ps1 | iex
-          if (-not (Get-Command nsh -ErrorAction SilentlyContinue)) {
+          $cmd = Get-Command nsh -ErrorAction SilentlyContinue
+          if ($cmd) {
+            Split-Path -Parent $cmd.Source | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          } else {
             $bin = Get-ChildItem -Path $env:USERPROFILE, $env:LOCALAPPDATA -Filter nsh.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $bin) { throw "Could not locate nsh.exe after installation" }
             $bin.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
