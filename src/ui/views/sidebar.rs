@@ -16,23 +16,28 @@ pub fn Sidebar() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
     let servers = store.servers.by_id();
 
-    scroll().bg(theme::SIDEBAR_BG).w_14().child(
-        view()
-            .gap_1()
-            .w_full()
-            .flex_col()
-            .items_center()
-            .child(home_item())
-            .child(each(
-                move || {
-                    let mut list = servers.get().into_values().collect::<Vec<_>>();
-                    list.sort_by(|a, b| a.created_at.cmp(&b.created_at)); // oldest first
-                    list
-                },
-                |server| server.id.clone(),
-                |server, _index| server_item().server(move || server.get()),
-            )),
-    )
+    scroll()
+        .scrollbar(false)
+        .bg(theme::SIDEBAR_BG)
+        .w_16()
+        .child(
+            view()
+                .mx_0p5()
+                .gap_0p5()
+                .flex_1()
+                .flex_col()
+                .items_center()
+                .child(home_item())
+                .child(each(
+                    move || {
+                        let mut list = servers.get().into_values().collect::<Vec<_>>();
+                        list.sort_by(|a, b| a.created_at.cmp(&b.created_at)); // oldest first
+                        list
+                    },
+                    |server| server.id.clone(),
+                    |server, _index| server_item().server(move || server.get()),
+                )),
+        )
 }
 
 #[derive(Clone, PartialEq, Props)]
@@ -77,15 +82,29 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
 
 #[component]
 fn HomeItem() -> impl IntoElement {
-    sidebar_item().child(
-        image(MONO_LOGO)
-            .w_10()
-            .h_10()
-            .rounded_xl()
-            .border_curve(BorderCurve::Continuous)
-            .bg(theme::PRIMARY)
-            .on_error(|message: &str| eprintln!("logo failed: {message}")),
-    )
+    let router = use_context::<Router>().expect("could not get router context");
+
+    let matcher = router.matcher("/app").expect("Invalid route.");
+
+    let selected = computed(move || return matcher().is_some());
+
+    sidebar_item()
+        .on_press(move || router.navigate("/app", NavigationMode::Push).unwrap())
+        .selected(selected)
+        .child(
+            image(MONO_LOGO)
+                .w_10()
+                .h_10()
+                .rounded_xl()
+                .border_curve(BorderCurve::Continuous)
+                .bg(move || {
+                    if selected.get() {
+                        theme::PRIMARY
+                    } else {
+                        theme::ITEM_HOVERED_COLOR
+                    }
+                }),
+        )
 }
 
 #[derive(Clone, PartialEq, Props)]
@@ -103,8 +122,11 @@ pub enum SidebarItemEvent {
 #[component]
 fn SidebarItem(props: SidebarItemProps, cx: Scope<SidebarItemEvent>) -> impl IntoElement {
     basic_item()
-        .px_1()
-        .rounded_md()
+        .aspect_ratio(1.0 / 0.768)
+        .w_full()
+        .rounded_xl()
+        .items_center()
+        .justify_center()
         .on_hover(move |hover: &bool| {
             cx.emit(SidebarItemEvent::Hover(hover.clone()));
         })

@@ -1,0 +1,68 @@
+name: Build Desktop (Rust NSH)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-desktop-rs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install NSH
+        shell: pwsh
+        run: |
+          irm https://nsh.dev/install.ps1 | iex
+          if (-not (Get-Command nsh -ErrorAction SilentlyContinue)) {
+            $bin = Get-ChildItem -Path $env:USERPROFILE, $env:LOCALAPPDATA -Filter nsh.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $bin) { throw "Could not locate nsh.exe after installation" }
+            $bin.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+
+      - name: Build Windows
+        run: nsh package . --target windows
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nerimity-client-rs-windows
+          path: .nsh/out/
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install NSH
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          bin=$(find "$HOME" -type f -name nsh -perm -u+x | head -n1)
+          test -n "$bin"
+          dirname "$bin" >> "$GITHUB_PATH"
+
+      - name: Build macOS
+        run: nsh package . --target macos
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nerimity-client-rs-macos
+          path: .nsh/out/
+          if-no-files-found: error
