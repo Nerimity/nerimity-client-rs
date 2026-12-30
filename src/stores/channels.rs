@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use nsh_core::element::{Signal, signal};
+use nsh_core::element::{JsObject, Signal, signal};
 
 use crate::api::api_types::{RawChannel, RawChannelPermission};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
 pub struct Channel {
     pub id: String,
     pub name: Option<String>,

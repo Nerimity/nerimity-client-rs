@@ -179,6 +179,33 @@ impl<T: Clone + PartialEq + 'static> SpaRouter<T> {
     }
 }
 
+impl<T: Clone + PartialEq + 'static> SpaRouter<T> {
+    pub fn matcher(
+        &self,
+        pattern: &str,
+    ) -> Result<impl Fn() -> Option<HashMap<String, String>> + 'static, matchit::InsertError> {
+        let mut single = matchit::Router::new();
+        single.insert(pattern, ())?;
+        let single = Rc::new(RefCell::new(single));
+        let current_path = self.current_path;
+
+        Ok(move || {
+            let path = current_path.get();
+            let path = path.split(['?', '#']).next().unwrap_or("/");
+            let router = single.borrow();
+            let matched = router.at(path).ok()?;
+
+            Some(
+                matched
+                    .params
+                    .iter()
+                    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                    .collect(),
+            )
+        })
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 impl Drop for BrowserListener {
     fn drop(&mut self) {

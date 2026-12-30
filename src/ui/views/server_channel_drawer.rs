@@ -1,9 +1,11 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
+use crate::stores::channels::Channel;
 use crate::stores::store::Store;
-use crate::theme;
 use crate::ui::components::basic_item::basic_item;
+use crate::utils::router::NavigationMode;
+use crate::{Router, theme};
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
     let store = use_context::<Store>().expect("Store context missing");
@@ -23,30 +25,34 @@ pub fn ServerChannelDrawer() -> impl IntoElement {
             |channel, _index| {
                 let channel = channel.get();
 
-                channel_item()
-                    .id(channel.id)
-                    .name(channel.name.unwrap_or("".to_string()))
+                channel_item().channel(channel)
             },
         )))
 }
 
 #[derive(Clone, PartialEq, Props)]
 struct ChannelItemProps {
-    id: String,
-    name: String,
+    channel: Prop<Channel>,
 }
+
 #[component]
 fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     let store: Store = use_context::<Store>().expect("Store context missing");
+    let router = use_context::<Router>().expect("could not get router context");
 
     let selected_id = store.channels.selected_id();
-    let channel_id = props.id.clone();
-    let press_id = channel_id.clone();
+    let channel_id = props.channel.get().id.clone();
 
     basic_item()
         .px_1()
         .py_1()
         .selected(move || selected_id.get().as_deref() == Some(channel_id.as_str()))
-        .on_press(move || selected_id.set(Some(press_id.clone())))
-        .child(text(props.name))
+        .on_press(move || {
+            let channel = props.channel.get();
+            let path = format!("/app/servers/{}/{}", channel.server_id.unwrap(), channel.id);
+            if let Err(err) = router.navigate(&path, NavigationMode::Push) {
+                eprintln!("failed to navigate to {path}: {err}");
+            }
+        })
+        .child(text(move || props.channel.get().name.unwrap()))
 }

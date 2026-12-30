@@ -1,3 +1,4 @@
+use nsh_core::element::JsObject;
 use serde::Deserialize;
 
 use crate::stores::messages::Message;
@@ -15,9 +16,7 @@ pub struct RawServer {
     pub created_by_id: String,
 }
 
-
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, JsObject)]
 #[serde(rename_all = "camelCase")]
 pub struct RawChannelPermission {
     pub role_id: String,

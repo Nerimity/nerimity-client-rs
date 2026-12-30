@@ -4,9 +4,10 @@ use nsh_core::prelude::*;
 
 use crate::stores::servers::Server;
 use crate::stores::store::Store;
-use crate::theme;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::basic_item::basic_item;
+use crate::utils::router::NavigationMode;
+use crate::{Router, theme};
 
 const MONO_LOGO: ImageAsset = asset!("mono-logo.webp");
 
@@ -41,6 +42,7 @@ struct ServerItemProps {
 #[component]
 fn ServerItem(props: ServerItemProps) -> impl IntoElement {
     let store: Store = use_context::<Store>().expect("Store context missing");
+    let router = use_context::<Router>().expect("could not get router context");
 
     let server = props.server.get();
 
@@ -57,8 +59,11 @@ fn ServerItem(props: ServerItemProps) -> impl IntoElement {
             hovered.set(hover.clone());
         })
         .on_press(move || {
-            selected_server_id.set(Some(press_id.clone()));
-            selected_channel_id.set(Some(props.server.get().default_channel_id));
+            let current = props.server.get();
+            let path = format!("/app/servers/{}/{}", current.id, current.default_channel_id);
+            if let Err(err) = router.navigate(&path, NavigationMode::Push) {
+                eprintln!("failed to navigate to {path}: {err}");
+            }
         })
         .child(
             avatar()
