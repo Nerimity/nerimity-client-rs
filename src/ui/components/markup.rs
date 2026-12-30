@@ -10,9 +10,11 @@ pub struct MarkupProps {
 
 #[component]
 pub fn Markup(props: MarkupProps) -> impl IntoElement {
-    let content = props.content.get();
-    let parsed = add_text_spans(&parse_markup(&content));
-    render_entity(&parsed, &content)
+    dynamic(move || {
+        let content = props.content.get();
+        let parsed = add_text_spans(&parse_markup(&content));
+        render_entity(&parsed, &content)
+    })
 }
 
 fn byte_offset(text: &str, utf16_offset: usize) -> usize {

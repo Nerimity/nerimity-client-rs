@@ -154,7 +154,13 @@ pub fn MessageList() -> impl IntoElement {
         messages.with(|items| {
             items
                 .iter()
-                .map(|message| message.id.clone())
+                .map(|message| {
+                    message
+                        .local
+                        .as_ref()
+                        .map(|l| l.temp_id.clone())
+                        .unwrap_or_else(|| message.id.clone())
+                })
                 .collect::<Vec<_>>()
         })
     })

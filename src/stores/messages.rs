@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use nsh_core::element::{Signal, signal};
-use web_time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{
     api::api_types::RawMessage,
@@ -22,6 +22,7 @@ pub enum MessageState {
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
 pub struct MessageLocal {
     pub state: MessageState,
+    pub temp_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, nsh_core::element::JsObject)]
@@ -102,11 +103,9 @@ impl MessagesStore {
             return;
         }
 
-        let message_id = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock is before 1970")
-            .as_millis()
-            .to_string();
+        static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
+
+        let message_id = format!("temp-{}", NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed));
 
         let Some(user) = account.user().get() else {
             return;
@@ -118,7 +117,10 @@ impl MessagesStore {
             content: Some(content.clone()),
             created_by: user,
             created_at: 0,
-            local: Some(MessageLocal::default()),
+            local: Some(MessageLocal {
+                temp_id: message_id.clone(),
+                ..Default::default()
+            }),
         };
         self.insert(&options.channel_id, message);
 
@@ -144,7 +146,12 @@ impl MessagesStore {
                                     .iter()
                                     .position(|message| message.id == message_id)
                                 {
-                                    Arc::make_mut(messages)[index] = sent_message.into();
+                                    let mut updated: Message = sent_message.into();
+                                    updated.local = Some(MessageLocal {
+                                        state: MessageState::Sent,
+                                        temp_id: message_id.clone(),
+                                    });
+                                    Arc::make_mut(messages)[index] = updated;
                                 }
                             }
                         });
