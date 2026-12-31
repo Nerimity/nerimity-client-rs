@@ -7,7 +7,7 @@ use crate::api::api_types::{RawChannel, RawChannelPermission};
 #[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
 pub struct Channel {
     pub id: String,
-    pub r#type: Option<i32>,
+    pub r#type: i32,
     pub name: Option<String>,
     pub server_id: Option<String>,
     pub permissions: Option<Vec<RawChannelPermission>>,

@@ -2,6 +2,7 @@ pub mod avatar;
 pub mod basic_item;
 pub mod button;
 pub mod cdn_icon;
+pub mod channel_icon;
 pub mod custom_input;
 pub mod drawer;
 pub mod gradient_text;

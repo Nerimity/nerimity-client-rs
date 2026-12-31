@@ -44,7 +44,7 @@ impl Server {
         let mut results = Vec::new();
 
         for channel in top_level {
-            let kind = channel.r#type.and_then(|t| ChannelType::try_from(t).ok());
+            let kind = ChannelType::try_from(channel.r#type).ok();
             let children = if matches!(kind, Some(ChannelType::Category)) {
                 by_category.remove(&channel.id)
             } else {

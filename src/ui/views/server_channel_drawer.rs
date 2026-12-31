@@ -4,7 +4,7 @@ use nsh_core::prelude::*;
 use crate::api::api_types::ChannelType;
 use crate::stores::channels::Channel;
 use crate::stores::store::Store;
-use crate::ui::components::cdn_icon::cdn_icon;
+use crate::ui::components::channel_icon::channel_icon;
 use crate::ui::components::item::item;
 use crate::ui::hooks::current_server::CurrentServerHook;
 use crate::utils::router::NavigationMode;
@@ -50,11 +50,7 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     let channel_id = props.channel.get().id.clone();
 
     let is_category = computed(move || {
-        let kind = props
-            .channel
-            .get()
-            .r#type
-            .and_then(|t| ChannelType::try_from(t).ok());
+        let kind = ChannelType::try_from(props.channel.get().r#type).ok();
         matches!(kind, Some(ChannelType::Category))
     });
     let selected = computed(move || selected_id.get().as_deref() == Some(channel_id.as_str()));
@@ -81,14 +77,15 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
         .flex_row()
         .gap_2()
         .items_center()
-        .child(when(
-            move || props.channel.get().icon.is_some(),
-            move || {
-                cdn_icon()
-                    .icon(move || props.channel.get().icon.unwrap())
-                    .size_4()
-            },
-        ))
+        .child(
+            channel_icon()
+                .channel_type(
+                    ChannelType::try_from(props.channel.get().r#type)
+                        .unwrap_or(ChannelType::default()),
+                )
+                .icon(move || props.channel.get().icon)
+                .size_4(),
+        )
         .child(
             text(move || props.channel.get().name.unwrap_or_default())
                 .font_weight(FontWeight::NORMAL)

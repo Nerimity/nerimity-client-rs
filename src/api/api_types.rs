@@ -1,4 +1,4 @@
-use nsh_core::element::JsObject;
+use nsh_core::element::{JsObject, PropEnum};
 use serde::Deserialize;
 
 use crate::stores::messages::Message;
@@ -33,9 +33,12 @@ pub struct RawChannel {
     pub order: Option<i32>,
     pub category_id: Option<String>,
     pub icon: Option<String>,
-    pub r#type: Option<i32>,
+    pub r#type: i32,
 }
+
+#[derive(Debug, Deserialize, Clone, PartialEq, Default, PropEnum)]
 pub enum ChannelType {
+    #[default]
     DmText = 0,
     ServerText = 1,
     Category = 2,
