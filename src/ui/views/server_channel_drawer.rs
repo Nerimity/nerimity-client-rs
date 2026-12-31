@@ -4,8 +4,8 @@ use nsh_core::prelude::*;
 use crate::api::api_types::ChannelType;
 use crate::stores::channels::Channel;
 use crate::stores::store::Store;
-use crate::ui::components::basic_item::basic_item;
 use crate::ui::components::cdn_icon::cdn_icon;
+use crate::ui::components::item::item;
 use crate::ui::hooks::current_server::CurrentServerHook;
 use crate::utils::router::NavigationMode;
 use crate::{Router, theme};
@@ -59,8 +59,9 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     });
     let selected = computed(move || selected_id.get().as_deref() == Some(channel_id.as_str()));
 
-    basic_item()
+    item()
         .px_1()
+        .pl_2()
         .pointer_events(move || {
             if is_category.get() {
                 PointerEvents::None

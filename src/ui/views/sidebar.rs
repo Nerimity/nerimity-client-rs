@@ -5,7 +5,7 @@ use nsh_core::prelude::*;
 use crate::stores::servers::Server;
 use crate::stores::store::Store;
 use crate::ui::components::avatar::avatar;
-use crate::ui::components::basic_item::basic_item;
+use crate::ui::components::item::item;
 use crate::utils::router::NavigationMode;
 use crate::{Router, theme};
 
@@ -121,7 +121,7 @@ pub enum SidebarItemEvent {
 
 #[component]
 fn SidebarItem(props: SidebarItemProps, cx: Scope<SidebarItemEvent>) -> impl IntoElement {
-    basic_item()
+    item()
         .aspect_ratio(1.0 / 0.768)
         .w_full()
         .rounded_xl()

@@ -5,6 +5,7 @@ pub mod cdn_icon;
 pub mod custom_input;
 pub mod drawer;
 pub mod gradient_text;
+pub mod item;
 pub mod markup;
 pub mod message_item;
 pub mod nevula;
