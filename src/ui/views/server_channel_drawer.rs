@@ -88,19 +88,19 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
                     .size_4()
             },
         ))
-        .child(when(
-            move || is_category.get(),
-            move || {
-                text(move || props.channel.get().name.unwrap_or_default())
-                    .font_weight(FontWeight::BOLD)
-            },
-        ))
-        .child(when(
-            move || !is_category.get(),
-            move || {
-                text(move || props.channel.get().name.unwrap_or_default())
-                    .opacity(move || if selected.get() { 1.0_f32 } else { 0.6 })
-                    .font_weight(FontWeight::NORMAL)
-            },
-        ))
+        .child(
+            text(move || props.channel.get().name.unwrap_or_default())
+                .font_weight(FontWeight::NORMAL)
+                .opacity(move || {
+                    if is_category.get() || selected.get() {
+                        1.0_f32
+                    } else {
+                        0.6
+                    }
+                })
+                .style_when(
+                    move || is_category.get(),
+                    |s| s.font_weight(FontWeight::BOLD),
+                ),
+        )
 }
