@@ -45,7 +45,7 @@ pub struct DrawerProps {
 
 const DRAWER_WIDTH: f32 = 0.8;
 
-const WIDE_BREAKPOINT: f32 = 900.0;
+const WIDE_BREAKPOINT: f32 = 800.0;
 const WIDE_DRAWER_WIDTH: f32 = 280.0;
 
 #[derive(Clone, Copy)]

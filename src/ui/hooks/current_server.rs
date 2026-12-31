@@ -2,11 +2,13 @@ use nsh_core::prelude::*;
 
 use crate::stores::server_members::ServerMember;
 use crate::stores::server_roles::ServerRole;
+use crate::stores::servers::Server;
 use crate::stores::store::Store;
 
 #[derive(Clone, Copy)]
 pub struct CurrentServerHook {
     current_sorted_roles: Memo<Vec<ServerRole>>,
+    current_server: Memo<Option<Server>>,
     store: Store,
 }
 
@@ -30,24 +32,17 @@ impl CurrentServerHook {
             roles
         });
 
-        // let current_server_member = computed(move || {
-        //     let current_server_id = store.servers.selected_id().get();
-        //     let Some(current_server_id) = current_server_id else {
-        //         return None;
-        //     };
-
-        //     store.server_members.by_server_id().with(|server_members| {
-        //         let members = server_members.get(&current_server_id);
-
-        //         members.
-
-        //     });
-
-        //     None
-        // });
+        let current_server = computed(move || {
+            store
+                .servers
+                .selected_id()
+                .get()
+                .and_then(|id| store.servers.by_id().with(|map| map.get(&id).cloned()))
+        });
 
         Self {
             store,
+            current_server,
             current_sorted_roles,
         }
     }
@@ -68,5 +63,8 @@ impl CurrentServerHook {
 
     pub fn sorted_roles(&self) -> Memo<Vec<ServerRole>> {
         self.current_sorted_roles
+    }
+    pub fn server(&self) -> Memo<Option<Server>> {
+        self.current_server
     }
 }

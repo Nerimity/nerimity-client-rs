@@ -7,18 +7,26 @@ use crate::api::api_types::{RawChannel, RawChannelPermission};
 #[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
 pub struct Channel {
     pub id: String,
+    pub r#type: Option<i32>,
     pub name: Option<String>,
     pub server_id: Option<String>,
     pub permissions: Option<Vec<RawChannelPermission>>,
+    pub order: Option<i32>,
+    pub category_id: Option<String>,
+    pub icon: Option<String>,
 }
 
 impl From<RawChannel> for Channel {
     fn from(raw: RawChannel) -> Self {
         Self {
             id: raw.id,
+            r#type: raw.r#type,
             name: raw.name,
             server_id: raw.server_id,
             permissions: raw.permissions,
+            order: raw.order,
+            category_id: raw.category_id,
+            icon: raw.icon,
         }
     }
 }

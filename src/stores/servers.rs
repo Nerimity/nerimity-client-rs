@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use nsh_core::element::{JsObject, Signal, signal};
 
-use crate::api::api_types::RawServer;
+use crate::{
+    api::api_types::{ChannelType, RawServer},
+    stores::channels::{Channel, ChannelsStore},
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, JsObject)]
 pub struct Server {
@@ -16,6 +19,44 @@ pub struct Server {
     pub created_by_id: String,
 
     pub lazy: bool,
+}
+
+impl Server {
+    pub fn sorted_channels(&self, channels: &ChannelsStore) -> Vec<Channel> {
+        let mut sorted: Vec<Channel> = channels.by_id().with(|map| {
+            map.values()
+                .filter(|c| c.server_id.as_deref() == Some(&self.id))
+                .cloned()
+                .collect()
+        });
+        sorted.sort_by_key(|c| c.order);
+
+        let mut top_level = Vec::new();
+        let mut by_category: HashMap<String, Vec<Channel>> = HashMap::new();
+
+        for channel in sorted {
+            match channel.category_id.clone() {
+                Some(category_id) => by_category.entry(category_id).or_default().push(channel),
+                None => top_level.push(channel),
+            }
+        }
+
+        let mut results = Vec::new();
+
+        for channel in top_level {
+            let kind = channel.r#type.and_then(|t| ChannelType::try_from(t).ok());
+            let children = if matches!(kind, Some(ChannelType::Category)) {
+                by_category.remove(&channel.id)
+            } else {
+                None
+            };
+
+            results.push(channel);
+            results.extend(children.into_iter().flatten());
+        }
+
+        results
+    }
 }
 
 impl From<RawServer> for Server {

@@ -30,6 +30,28 @@ pub struct RawChannel {
     pub name: Option<String>,
     pub server_id: Option<String>,
     pub permissions: Option<Vec<RawChannelPermission>>,
+    pub order: Option<i32>,
+    pub category_id: Option<String>,
+    pub icon: Option<String>,
+    pub r#type: Option<i32>,
+}
+pub enum ChannelType {
+    DmText = 0,
+    ServerText = 1,
+    Category = 2,
+}
+
+impl TryFrom<i32> for ChannelType {
+    type Error = i32;
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::DmText),
+            1 => Ok(Self::ServerText),
+            2 => Ok(Self::Category),
+            other => Err(other),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

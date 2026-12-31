@@ -1,14 +1,18 @@
 use nsh_core::element::{IntoElement, ParentElement, component, view};
 use nsh_core::prelude::*;
 
+use crate::api::api_types::ChannelType;
 use crate::stores::channels::Channel;
 use crate::stores::store::Store;
 use crate::ui::components::basic_item::basic_item;
+use crate::ui::components::cdn_icon::cdn_icon;
+use crate::ui::hooks::current_server::CurrentServerHook;
 use crate::utils::router::NavigationMode;
 use crate::{Router, theme};
 #[component]
 pub fn ServerChannelDrawer() -> impl IntoElement {
-    let store = use_context::<Store>().expect("Store context missing");
+    let store = use_context::<Store>().unwrap();
+    let current_server = use_context::<CurrentServerHook>().unwrap();
     let channels = store.channels;
     let servers = store.servers;
 
@@ -17,9 +21,11 @@ pub fn ServerChannelDrawer() -> impl IntoElement {
         .flex_1()
         .child(view().gap_1().flex_1().flex_col().child(each(
             move || {
-                let selected = servers.selected_id().get().unwrap_or("".to_string());
-                let list = channels.channels_by_server_id(&selected);
-                list
+                current_server
+                    .server()
+                    .get()
+                    .map(|s| s.sorted_channels(&channels))
+                    .unwrap_or_default()
             },
             |channel| channel.id.clone(),
             |channel, _index| {
@@ -43,10 +49,27 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
     let selected_id = store.channels.selected_id();
     let channel_id = props.channel.get().id.clone();
 
+    let is_category = computed(move || {
+        let kind = props
+            .channel
+            .get()
+            .r#type
+            .and_then(|t| ChannelType::try_from(t).ok());
+        matches!(kind, Some(ChannelType::Category))
+    });
+    let selected = computed(move || selected_id.get().as_deref() == Some(channel_id.as_str()));
+
     basic_item()
         .px_1()
+        .pointer_events(move || {
+            if is_category.get() {
+                PointerEvents::None
+            } else {
+                PointerEvents::Auto
+            }
+        })
         .py_1()
-        .selected(move || selected_id.get().as_deref() == Some(channel_id.as_str()))
+        .selected(selected)
         .on_press(move || {
             let channel = props.channel.get();
             let path = format!("/app/servers/{}/{}", channel.server_id.unwrap(), channel.id);
@@ -54,5 +77,30 @@ fn ChannelItem(props: ChannelItemProps) -> impl IntoElement {
                 eprintln!("failed to navigate to {path}: {err}");
             }
         })
-        .child(text(move || props.channel.get().name.unwrap()))
+        .flex_row()
+        .gap_2()
+        .items_center()
+        .child(when(
+            move || props.channel.get().icon.is_some(),
+            move || {
+                cdn_icon()
+                    .icon(move || props.channel.get().icon.unwrap())
+                    .size_4()
+            },
+        ))
+        .child(when(
+            move || is_category.get(),
+            move || {
+                text(move || props.channel.get().name.unwrap_or_default())
+                    .font_weight(FontWeight::BOLD)
+            },
+        ))
+        .child(when(
+            move || !is_category.get(),
+            move || {
+                text(move || props.channel.get().name.unwrap_or_default())
+                    .opacity(move || if selected.get() { 1.0_f32 } else { 0.6 })
+                    .font_weight(FontWeight::NORMAL)
+            },
+        ))
 }
