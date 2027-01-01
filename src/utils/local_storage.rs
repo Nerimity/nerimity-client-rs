@@ -23,7 +23,10 @@ pub fn get_local_storage_item<K: LocalStorageEntry>() -> Option<K::Value> {
     match serde_json::from_str(&json) {
         Ok(value) => Some(value),
         Err(error) => {
-            eprintln!("Could not deserialize local storage key {:?}: {error}", K::KEY);
+            eprintln!(
+                "Could not deserialize local storage key {:?}: {error}",
+                K::KEY
+            );
             None
         }
     }

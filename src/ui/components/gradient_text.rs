@@ -1,4 +1,4 @@
-use nsh_core::element::{component, text as text_element, IntoElement};
+use nsh_core::element::{IntoElement, component, text as text_element};
 use nsh_core::prelude::*;
 
 use crate::ui::theme;

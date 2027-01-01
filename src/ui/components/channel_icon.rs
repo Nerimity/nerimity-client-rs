@@ -28,6 +28,12 @@ pub fn ChannelIcon(props: ChannelIconProps) -> impl IntoElement {
                     .hovered(props.hovered)
             },
         )
-        .otherwise(move || icon(material::HOME).size(px(24.0))),
+        .otherwise(move || {
+            when(
+                move || props.channel_type.get() == ChannelType::ServerText,
+                || icon(material::TAG_ROUNDED),
+            )
+            .otherwise(|| icon(material::SEGMENT_ROUNDED))
+        }),
     )
 }

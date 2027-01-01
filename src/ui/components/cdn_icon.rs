@@ -2,6 +2,7 @@ use nsh_core::element::{IntoElement, component, view};
 use nsh_core::prelude::*;
 
 use crate::config::CDN_BASE;
+use crate::utils::emojis::unicode_to_twemoji_url;
 
 #[derive(Clone, PartialEq, Props)]
 pub struct CdnIconProps {
@@ -34,6 +35,10 @@ pub fn CdnIcon(props: CdnIconProps) -> impl IntoElement {
 }
 
 fn build_url(avatar: &str, use_webp: bool, cdn_size: Option<u32>) -> String {
+    if !avatar.contains('.') {
+        return unicode_to_twemoji_url(avatar);
+    }
+
     let mut url = url::Url::parse(&format!("{CDN_BASE}/emojis/{avatar}"))
         .expect("CDN avatar URL uses a fixed valid origin");
 
