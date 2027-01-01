@@ -1,6 +1,43 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use nsh_core::element::{Signal, signal};
+use nsh_core::element::{IntoElement, Signal, component, signal};
+use nsh_core::prelude::*;
+
+#[derive(Clone, PartialEq, Props)]
+pub struct SpaLinkProps {
+    pub href: Prop<String>,
+    pub children: Prop<Children>,
+}
+
+#[derive(Event)]
+pub enum SpaLinkEvent {
+    Press,
+}
+
+#[component]
+pub fn SpaLink(props: SpaLinkProps, cx: Scope<SpaLinkEvent>) -> impl IntoElement {
+    let router = use_context::<crate::Router>().expect("SpaLink requires a Router context");
+    let href = props.href;
+
+    view()
+        .flex()
+        .focusable(true)
+        .role(AccessibilityRole::Link)
+        .style_when(true, |style| style.cursor(Cursor::Pointer))
+        .__link_href(Prop::bind(move || {
+            Some(SharedString::from(href.get()))
+        }))
+        .on_press(move || {
+            cx.emit(SpaLinkEvent::Press);
+
+            let path = href.get_untracked();
+
+            if let Err(error) = router.navigate(&path, NavigationMode::Push) {
+                eprintln!("failed to navigate to {path}: {error}");
+            }
+        })
+        .child(props.children)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteMatch<T> {

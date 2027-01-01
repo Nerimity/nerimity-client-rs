@@ -8,6 +8,8 @@ use crate::ui::theme;
 pub struct ItemProps {
     selected: Prop<bool>,
     children: Prop<Children>,
+    #[prop(default)]
+    href: Prop<Option<String>>,
 }
 
 #[derive(Event)]
@@ -27,6 +29,7 @@ pub fn Item(props: ItemProps, cx: Scope<ItemEvent>) -> impl IntoElement {
     });
 
     basic_item()
+        .href(props.href)
         .on_hover(move |cur_hovered: &bool| hovered.set(*cur_hovered))
         .on_press(move || cx.emit(ItemEvent::Press))
         .selected(props.selected)

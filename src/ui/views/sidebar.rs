@@ -6,7 +6,6 @@ use crate::stores::servers::Server;
 use crate::stores::store::Store;
 use crate::ui::components::avatar::avatar;
 use crate::ui::components::item::item;
-use crate::utils::router::NavigationMode;
 use crate::{Router, theme};
 
 const MONO_LOGO: ImageAsset = asset!("mono-logo.webp");
@@ -47,28 +46,26 @@ struct ServerItemProps {
 #[component]
 fn ServerItem(props: ServerItemProps) -> impl IntoElement {
     let store: Store = use_context::<Store>().expect("Store context missing");
-    let router = use_context::<Router>().expect("could not get router context");
 
     let server = props.server.get();
 
     let selected_server_id = store.servers.selected_id();
     let selected_channel_id = store.channels.selected_id();
     let server_id = server.id.clone();
-    let press_id = server_id.clone();
     let hovered = signal(false);
 
     sidebar_item()
+        .href(move || {
+            let current = props.server.get();
+            Some(format!(
+                "/app/servers/{}/{}",
+                current.id, current.default_channel_id
+            ))
+        })
         .selected(move || selected_server_id.get().as_deref() == Some(server_id.as_str()))
         .tooltip(move || Some(props.server.get().name))
         .on_hover(move |hover: &bool| {
             hovered.set(hover.clone());
-        })
-        .on_press(move || {
-            let current = props.server.get();
-            let path = format!("/app/servers/{}/{}", current.id, current.default_channel_id);
-            if let Err(err) = router.navigate(&path, NavigationMode::Push) {
-                eprintln!("failed to navigate to {path}: {err}");
-            }
         })
         .child(
             avatar()
@@ -89,7 +86,7 @@ fn HomeItem() -> impl IntoElement {
     let selected = computed(move || return matcher().is_some());
 
     sidebar_item()
-        .on_press(move || router.navigate("/app", NavigationMode::Push).unwrap())
+        // .href(Some("/app".to_owned()))
         .selected(selected)
         .child(
             image(MONO_LOGO)
@@ -112,16 +109,18 @@ struct SidebarItemProps {
     children: Prop<Children>,
     tooltip: Prop<Option<String>>,
     selected: Prop<bool>,
+    #[prop(default)]
+    href: Prop<Option<String>>,
 }
 #[derive(Event)]
 pub enum SidebarItemEvent {
-    Press,
     Hover(bool),
 }
 
 #[component]
 fn SidebarItem(props: SidebarItemProps, cx: Scope<SidebarItemEvent>) -> impl IntoElement {
     item()
+        .href(props.href)
         .aspect_ratio(1.0 / 0.768)
         .w_full()
         .rounded_xl()
@@ -129,9 +128,6 @@ fn SidebarItem(props: SidebarItemProps, cx: Scope<SidebarItemEvent>) -> impl Int
         .justify_center()
         .on_hover(move |hover: &bool| {
             cx.emit(SidebarItemEvent::Hover(hover.clone()));
-        })
-        .on_press(move || {
-            cx.emit(SidebarItemEvent::Press);
         })
         .selected(props.selected)
         .child(props.children)
